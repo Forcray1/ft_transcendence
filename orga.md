@@ -90,7 +90,7 @@ Order:
 		- Secure auth: signup/login, password hashing, session/JWT, validation on frontend and backend
 		- #11 profile page, edit profile, avatar upload with default avatar
 		- Draft Privacy Policy and Terms of Service
-		- Set up the task board and README skeleton
+		- Set up the task board and README skeleton V
 
 8: recheck des mandatory de la semaine
 
