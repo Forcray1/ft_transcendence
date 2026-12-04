@@ -1,32 +1,12 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field
 
 
 class RegisterIn(BaseModel):
     email: EmailStr
-    display_name: str = Field(
-        min_length=3,
-        max_length=30,
-        pattern=r"^[A-Za-z0-9_-]+$"
-        )
-    password: str = Field(
-        min_length=8,
-        max_length=128
-        )
+    display_name: str = Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_-]+$")
+    password: str = Field(min_length=8, max_length=128)
 
 
 class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
-
-
-class MeOut(BaseModel):
-    """
-    Returned to the user about themselves. Never includes password_hash.
-    """
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    email: EmailStr
-    display_name: str
-    avatar_path: str | None = None

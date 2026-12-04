@@ -290,4 +290,5 @@ All errors use the same format: `{ "error": { "code": "...", "message": "..." } 
 	mlorenzo:
 		- V1 of Authentification backend core done
 		- Added done parts of the README
+		- Start of profiles
 ```
