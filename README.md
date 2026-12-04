@@ -19,6 +19,7 @@
 - Linux, macOS, or Windows with WSL
 - Python 3.12 (with the `venv` module)
 - `make`
+- Node.js 18 or newer, with `npm` (for the frontend)
 
 ### Configuration
 
@@ -29,12 +30,15 @@
 | `SECRET_KEY` | Secret used to sign session tokens. Never commit it. | random value |
 | `COOKIE_SECURE` | `true` to send the session cookie only over HTTPS | `false` (local HTTP) |
 | `DATABASE_URL` | Database address | `sqlite:///./spike.db` |
+| `MEDIA_DIR` | Folder where uploaded avatars are stored | not written by `make build` (defaults to `./media`) |
 
 `COOKIE_SECURE` must be `true` once the application is served over HTTPS.
 
+The frontend optionally reads `VITE_API_URL`, the address of the backend (default `http://localhost:8000`).
+
 ### Run the project
 
-Run these commands from the repository root. This describes the backend authentication part, which is what exists at the moment.
+Run these commands from the repository root. At the moment the project consists of the backend (authentication and profiles) and a basic frontend (login, registration and profile pages).
 
 ```bash
 make build            # create the virtual environment, install dependencies, create .env
@@ -48,10 +52,20 @@ make fclean           # clean + remove the virtual environment and .env
 make re               # fclean, then build
 ```
 
+The frontend runs separately, with the backend started:
+
+```bash
+cd frontend
+npm install           # first time only
+npm run dev           # development server
+```
+
 ### Access
 
 - API (local): http://127.0.0.1:8000
 - Interactive API documentation: http://127.0.0.1:8000/docs
+- Frontend (local): http://localhost:5173
+- Uploaded avatars are served by the backend under `/api/media/avatars/`
 
 ---
 
@@ -66,6 +80,13 @@ make re               # fclean, then build
 - OWASP Password Storage Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - OWASP Session Management Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
 - OWASP Input Validation Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html
+- OWASP File Upload Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+- FastAPI, request files: https://fastapi.tiangolo.com/tutorial/request-files/
+- FastAPI, static files: https://fastapi.tiangolo.com/tutorial/static-files/
+- Pillow, ImageOps: https://pillow.readthedocs.io/en/stable/reference/ImageOps.html
+- MDN, FormData: https://developer.mozilla.org/en-US/docs/Web/API/FormData
+- React documentation: https://react.dev
+- React Router documentation: https://reactrouter.com
 
 ### Use of AI
 
@@ -103,12 +124,20 @@ make re               # fclean, then build
 
 ### Frontend
 
+- **React 18** with **React Router 6** for the pages and client-side routing
+- **Vite 5** as the development server and build tool
+- Plain CSS for the moment (`styles.css`)
+- The native `fetch` API for calls to the backend
+
 ### Backend
 
 - **Python 3.12** with **FastAPI**, an asynchronous web framework, served by **uvicorn**
 - **Pydantic** for request and response validation
 - **PyJWT** for signed session tokens
 - **argon2-cffi** for password hashing
+- **Pillow** to validate and process uploaded avatar images
+- **python-multipart** to receive file uploads
+- **StaticFiles** (Starlette) to serve avatars and the default avatar
 
 ### Database
 
@@ -125,6 +154,8 @@ make re               # fclean, then build
 - **FastAPI:** it is asynchronous, validates data automatically through type hints, and has native WebSocket support for the real-time features.
 - **Argon2 for passwords:** it is the current first choice of OWASP for password storage, and the salt is stored inside the hash, so a single column is enough.
 - **Session in an HttpOnly cookie:** JavaScript can't read the cookie, which protects the session from script injection. The browser also sends the same cookie on the WebSocket handshake, so one mechanism can authenticate both the REST API and the real-time connection.
+- **Avatars re-encoded on the server:** an uploaded file is never trusted (name, declared type or content). It is opened with Pillow, checked, cropped to a square and saved as a new 256 × 256 PNG under a random name, so hidden data in the original file is discarded and path traversal is impossible. The database only stores the file name, and the URL is built by the backend.
+- **React and Vite:** component-based pages with a shared authentication context, so one update (for example a new avatar) refreshes every part of the interface.
 - **Validation and database constraints:** inputs are validated by Pydantic, and uniqueness is enforced by the database, so two simultaneous sign-ups can never create the same account.
 
 ---
@@ -147,7 +178,8 @@ Currently implemented: **`users`**.
 | `email` | string (254) | unique, indexed, stored in lowercase |
 | `display_name` | string (30) | unique |
 | `password_hash` | string (255) | Argon2 hash, never the password |
-| `avatar_path` | string (255) | nullable (default avatar when empty) |
+| `avatar_path` | string (255) | nullable (default avatar when empty), stores only the file name |
+| `bio` | string (280) | nullable |
 | `created_at` | timestamp with time zone | UTC, set automatically |
 
 ---
@@ -163,7 +195,12 @@ Currently implemented: **`users`**.
 | Password security | Passwords are hashed with Argon2, with a random salt, and never stored in clear text. | mlorenzo |
 | Input validation | Email format, display name pattern and length, and password length are validated in the backend. | mlorenzo |
 | Common error format | Every API error returns the same JSON structure with a code and a message. | mlorenzo |
-| User profile | Display user information including email, display name, and avatar. Users can edit their profile details and upload a custom avatar image. A default avatar is provided if none is set. | mlorenzo |
+| Session check | `GET /api/auth/session` tells the frontend who is logged in when it starts. It always answers 200 (the user, or `null`), so visitors who are not logged in do not cause error lines in the browser console. | mlorenzo |
+| Profile page | Shows a user's avatar, display name, bio and join date. Any logged-in user can view any profile. The public view never contains the email, which is only returned to its owner. | mlorenzo |
+| Edit profile | Change the display name and the bio. Only the modified fields are sent and updated. Values are validated in the frontend and in the backend, a display name already taken is reported as a conflict, and unknown fields are rejected. | mlorenzo |
+| Avatar upload | Upload a JPEG, PNG, WebP or GIF image of up to 2 MB, with a preview before sending. The server checks that it is a real image, refuses images with too many pixels, fixes its orientation, crops it to a square and saves it as a new 256 × 256 PNG under a random name. | mlorenzo |
+| Default avatar and avatar removal | Users without an avatar get a default image, and can remove their avatar to return to it. Replacing or removing an avatar deletes the old file. | mlorenzo |
+| Frontend pages and navigation | Login, registration, profile and edit-profile pages, a navigation bar showing the current user, and route protection that sends logged-out visitors to the login page. | mlorenzo |
 
 ---
 
@@ -215,7 +252,9 @@ Currently implemented: **`users`**.
 
 **Why:** every other feature depends on knowing who the player is (rooms, friends, chat, statistics), and the subject requires secure sign-up and login.
 
-**Implemented so far:** registration, login, logout and current-user endpoints. Passwords are hashed with Argon2, the session is a signed token in an HttpOnly cookie, inputs are validated with Pydantic, and uniqueness is guaranteed by database constraints. User profile pages with display name and email. Avatar upload and storage with a default avatar fallback. A shared `get_current_user` dependency protects routes for the whole team. The behavior is covered by 6 automated tests.
+**Implemented so far:** registration, login, logout and current-user endpoints (see the Features List). Passwords are hashed with Argon2, the session is a signed token in an HttpOnly cookie, inputs are validated with Pydantic, and uniqueness is guaranteed by database constraints. Users have a profile page, can edit their display name and bio, and can upload an avatar, which the server validates and re-encodes, with a default avatar when they have none. A shared `get_current_user` dependency protects routes for the whole team. The behavior is covered by 26 automated tests (8 for authentication, 10 for profiles, 8 for avatars).
+
+**Still to do for this module:** friends and their online status.
 
 **Member:** mlorenzo
 
@@ -239,11 +278,16 @@ Currently implemented: **`users`**.
 - Password hashing with Argon2 and session management with a signed token in an HttpOnly cookie.
 - A reusable `get_current_user` dependency for the team, plus a helper that the WebSocket layer can reuse.
 - Request validation and a common error format for the API.
-- 6 automated tests.
+- Profile endpoints: viewing your own profile and other users' profiles, and a partial update of the display name and bio. A public view and a private view of a user, so the email is never exposed to others.
+- Avatar upload: server-side validation, size and pixel limits, re-encoding to a 256 × 256 PNG, random file names, a default avatar, and avatar removal.
+- Frontend: authentication context and API layer, login, registration, profile and edit-profile pages, an avatar component, an avatar uploader with preview, a navigation bar and route protection.
+- 26 automated tests (authentication, profiles, avatars).
 - Makefile (`build`, `run`, `test`, `test_<name>`, `clean`), `.gitignore` and `requirements.txt`.
 
 **Challenges and how they were solved:**
 - *Tests could not import the application:* the Makefile sits at the repository root while the code lives in `backend/`, so Python could not find the `app` package. Solved by adding `backend/` to `PYTHONPATH` in the Makefile.
+- *The server did not start after the avatar feature was added:* the `PIL` module was missing because the new packages were not installed in the virtual environment. Solved by adding `pillow` and `python-multipart` to `requirements.txt` and rebuilding.
+- *The frontend did not start:* the frontend project had no `package.json`. Solved by creating it and installing the dependencies.
 - *A deprecation warning in the test suite:* the installed Starlette version expects the `httpx2` package for its test client. Solved by replacing `httpx` with `httpx2` in the requirements.
 
 ---
@@ -263,12 +307,28 @@ Authentication endpoints (the full interactive documentation is available on `/d
 
 All errors use the same format: `{ "error": { "code": "...", "message": "..." } }`.
 
+Session and profile endpoints:
+
+| Method | Path | Description | Errors |
+|---|---|---|---|
+| GET | `/api/auth/session` | The current user, or `null` (always 200) | |
+| GET | `/api/users/me` | Your own profile, including your email | 401 |
+| PATCH | `/api/users/me` | Update the display name and/or the bio | 401, 409 display name taken, 422 invalid input |
+| PUT | `/api/users/me/avatar` | Upload an avatar (`multipart/form-data`, field `file`) | 401, 413 file too large, 415 not a valid image, 422 too many pixels or empty file |
+| DELETE | `/api/users/me/avatar` | Remove your avatar (back to the default) | 401 |
+| GET | `/api/users/{id}` | The public profile of another user (no email) | 401, 404 user not found |
+| GET | `/api/media/avatars/<file>.png` | A stored avatar | 404 |
+| GET | `/api/media/defaults/default_avatar.svg` | The default avatar | |
+
 ### Known limitations
 
 - Logging out removes the cookie from the browser, but the signed token itself stays valid until it expires (7 days). Server-side session revocation is not implemented.
 - The session cookie is not marked `Secure` in the current local setup, since it runs over plain HTTP. It must be enabled behind HTTPS.
 - Login attempts are not rate limited yet.
-- The authentication backend currently creates its tables automatically with SQLAlchemy. Database migrations will replace this.
+- The authentication backend currently creates its tables automatically with SQLAlchemy. Database migrations will replace this. Until then, adding a column (such as `bio`) to an existing local database requires deleting it (`make clean`).
+- Avatars are stored on the server's disk (`MEDIA_DIR`), so this folder must be a persistent volume once the application runs in Docker. Animated GIFs keep only their first frame.
+- Uploads are not rate limited yet.
+- In development, the frontend calls the backend directly (`http://localhost:8000`, with CORS enabled for the local frontend). Behind the reverse proxy, the application will use a single origin.
 
 ### Privacy Policy and Terms of Service
 
