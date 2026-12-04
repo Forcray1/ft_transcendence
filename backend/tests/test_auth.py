@@ -1,26 +1,4 @@
-import os
-
-os.environ["DATABASE_URL"] = "sqlite:///./test_spike.db"  # before importing the app
-
-import pytest
-from fastapi.testclient import TestClient
-
-from app.core.db import Base, engine
-from app.main import app
-
-USER = {
-    "email": "alice@example.com",
-    "display_name": "alice",
-    "password": "correct horse battery",
-}
-
-
-@pytest.fixture
-def client():
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
-    with TestClient(app) as c:
-        yield c
+from helpers import USER
 
 
 def test_register_ok_and_no_hash_leak(client):
@@ -47,9 +25,7 @@ def test_register_invalid_input_returns_422(client):
 def test_login_wrong_password_returns_401(client):
     client.post("/api/auth/register", json=USER)
     r = client.post(
-        "/api/auth/login", json={
-            "email": USER["email"], "password": "wrong password"
-            }
+        "/api/auth/login", json={"email": USER["email"], "password": "wrong password"}
     )
     assert r.status_code == 401
 
@@ -71,3 +47,15 @@ def test_login_me_logout_flow(client):
 
     client.post("/api/auth/logout")
     assert client.get("/api/auth/me").status_code == 401
+
+
+def test_session_is_null_without_cookie(client):
+    r = client.get("/api/auth/session")
+    assert r.status_code == 200
+    assert r.json() is None
+
+
+def test_session_returns_user_when_logged_in(logged_client):
+    r = logged_client.get("/api/auth/session")
+    assert r.status_code == 200
+    assert r.json()["email"] == USER["email"]

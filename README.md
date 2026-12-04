@@ -163,6 +163,7 @@ Currently implemented: **`users`**.
 | Password security | Passwords are hashed with Argon2, with a random salt, and never stored in clear text. | mlorenzo |
 | Input validation | Email format, display name pattern and length, and password length are validated in the backend. | mlorenzo |
 | Common error format | Every API error returns the same JSON structure with a code and a message. | mlorenzo |
+| User profile | Display user information including email, display name, and avatar. Users can edit their profile details and upload a custom avatar image. A default avatar is provided if none is set. | mlorenzo |
 
 ---
 
@@ -214,7 +215,7 @@ Currently implemented: **`users`**.
 
 **Why:** every other feature depends on knowing who the player is (rooms, friends, chat, statistics), and the subject requires secure sign-up and login.
 
-**Implemented so far (authentication part):** registration, login, logout and current-user endpoints. Passwords are hashed with Argon2, the session is a signed token in an HttpOnly cookie, inputs are validated with Pydantic, and uniqueness is guaranteed by database constraints. A shared `get_current_user` dependency protects routes for the whole team. The behavior is covered by 6 automated tests.
+**Implemented so far:** registration, login, logout and current-user endpoints. Passwords are hashed with Argon2, the session is a signed token in an HttpOnly cookie, inputs are validated with Pydantic, and uniqueness is guaranteed by database constraints. User profile pages with display name and email. Avatar upload and storage with a default avatar fallback. A shared `get_current_user` dependency protects routes for the whole team. The behavior is covered by 6 automated tests.
 
 **Member:** mlorenzo
 
@@ -290,5 +291,6 @@ All errors use the same format: `{ "error": { "code": "...", "message": "..." } 
 	mlorenzo:
 		- V1 of Authentification backend core done
 		- Added done parts of the README
-		- Start of profiles
+		- Profiles working with basic frontend
+		- Update requirements
 ```

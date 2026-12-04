@@ -6,3 +6,5 @@ pyjwt
 pydantic[email]
 pytest
 httpx2
+pillow
+python-multipart
