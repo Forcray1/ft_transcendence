@@ -201,6 +201,11 @@ Currently implemented: **`users`**.
 | Avatar upload | Upload a JPEG, PNG, WebP or GIF image of up to 2 MB, with a preview before sending. The server checks that it is a real image, refuses images with too many pixels, fixes its orientation, crops it to a square and saves it as a new 256 × 256 PNG under a random name. | mlorenzo |
 | Default avatar and avatar removal | Users without an avatar get a default image, and can remove their avatar to return to it. Replacing or removing an avatar deletes the old file. | mlorenzo |
 | Frontend pages and navigation | Login, registration, profile and edit-profile pages, a navigation bar showing the current user, and route protection that sends logged-out visitors to the login page. | mlorenzo |
+| Game engine | Server-side game rules, independent from the network: random first player, fixed turn order that skips eliminated players, hidden turn timer, lives, elimination, winner and final ranking. | avauclai |
+| Word validation | A submitted word must contain the current syllable, exist in the dictionary and not have been played yet in the game. Case and accents are ignored (`Élève` = `eleve`). | avauclai |
+| Syllable generator | Syllables of 2 or 3 letters are ranked by how many dictionary words contain them. The difficulty (easy, medium, hard) chooses a band of that ranking, and the same syllable never comes twice in a row. | avauclai |
+| Game settings | Lives, minimum and maximum turn duration, and number of players can be set per game, with defaults and validated ranges. | avauclai |
+| WebSocket protocol | One documented message format for rooms and games, shared by the backend and the frontend (`docs/protocol.md`). | avauclai |
 
 ---
 
@@ -213,10 +218,10 @@ Currently implemented: **`users`**.
 | 1 | Real-time sockets | Major | 2 | |
 | 2 | Framework front + back | Major | 2 | |
 | 3 | ORM | Minor | 1 | |
-| 4 | Web-based game | Major | 2 | |
-| 5 | Multiplayer 3+ | Major | 2 | |
-| 6 | Remote players + reconnection | Major | 2 | |
-| 7 | Game customization | Minor | 1 | |
+| 4 | Web-based game | Major | 2 | avauclai |
+| 5 | Multiplayer 3+ | Major | 2 | avauclai |
+| 6 | Remote players + reconnection | Major | 2 | avauclai |
+| 7 | Game customization | Minor | 1 | avauclai |
 | 8 | Spectator mode | Minor | 1 | |
 | 9 | Game stats + match history | Minor | 1 | |
 | 10 | Gamification | Minor | 1 | |
@@ -236,11 +241,37 @@ Currently implemented: **`users`**.
 
 #### 4. Web-based game
 
+**Why:** the game is the heart of the project. It is a real-time word game: players take turns, and each one must type a word containing a given syllable before a hidden timer runs out.
+
+**Implemented so far:** the game engine (`backend/app/game/`), written as plain Python with no network, database or clock access. The server is authoritative: clients only send intentions (submit a word, leave), and the engine decides and returns the events to broadcast, in the `{type, payload}` format of the WebSocket protocol. The current time is passed in by the caller, which makes the engine deterministic and easy to test. It covers word validation (syllable, dictionary, words already played), turn order, the hidden turn timer, lives, elimination, the winner and the final ranking. The behavior is covered by 56 automated tests (25 for words and syllables, 31 for the game rules). The message format between the server and the browsers is documented in `docs/protocol.md`.
+
+**Still to do for this module:** connect the engine to the WebSocket layer, the game interface (with elsahin), and a real French word list.
+
+**Member:** avauclai
+
 #### 5. Multiplayer 3+
+
+**Implemented so far:** the engine accepts games of 2 to 16 players, with a fixed turn order that skips eliminated players. It is not thread-safe on purpose: each room will own one game and serialize every call to it with a lock, so simultaneous submissions cannot corrupt the state.
+
+**Still to do for this module:** rooms on the WebSocket layer (create, join, start), and tests with several browsers.
+
+**Member:** avauclai
 
 #### 6. Remote players + reconnection
 
+**Designed so far (not implemented yet):** the reconnection rules are specified in `docs/protocol.md` (30-second grace period, full room state sent on reconnection, a second tab replaces the first one). The engine already provides the two functions this logic will use: `remove_player`, to eliminate a player once the grace period is over, and `snapshot`, the full public state to send to a player who comes back.
+
+**Still to do for this module:** all the reconnection logic on the WebSocket layer, with zakburak (tracking disconnected players, the 30-second grace period, rejoining the game), and a test on two machines.
+
+**Member:** avauclai
+
 #### 7. Game customization
+
+**Implemented so far:** the settings exist in the engine (`GameSettings`) with defaults and validated ranges: lives (default 2, from 1 to 10), minimum and maximum turn duration (default 10 to 20 seconds, from 3 to 120), and number of players (2 to 16). The syllable difficulty (easy, medium, hard) is chosen with the syllable generator.
+
+**Still to do for this module:** the settings form in the room interface, sent with `room.settings`.
+
+**Member:** avauclai
 
 #### 8. Spectator mode
 
@@ -269,6 +300,13 @@ Currently implemented: **`users`**.
 ### zakburak
 
 ### avauclai
+
+- Game engine (`backend/app/game/engine.py`): game states, turn order, hidden turn timer, lives, elimination, winner and ranking, as events ready to be sent over the WebSocket.
+- Dictionary (`dictionary.py`): word normalization (lowercase, no accents, ligatures expanded) and a read-only word set shared by every room.
+- Syllable generator (`syllables.py`): syllables ranked by frequency, three difficulty levels.
+- Game settings with validation, for game customization.
+- 56 automated tests for the game (words, syllables and game rules).
+- WebSocket protocol for rooms and games (`docs/protocol.md`).
 
 ### elsahin
 
@@ -320,6 +358,8 @@ Session and profile endpoints:
 | GET | `/api/media/avatars/<file>.png` | A stored avatar | 404 |
 | GET | `/api/media/defaults/default_avatar.svg` | The default avatar | |
 
+Real-time messages (rooms and games) go through a WebSocket. Their format, every message type and the error codes are documented in [`docs/protocol.md`](docs/protocol.md).
+
 ### Known limitations
 
 - Logging out removes the cookie from the browser, but the signed token itself stays valid until it expires (7 days). Server-side session revocation is not implemented.
@@ -328,6 +368,8 @@ Session and profile endpoints:
 - The authentication backend currently creates its tables automatically with SQLAlchemy. Database migrations will replace this. Until then, adding a column (such as `bio`) to an existing local database requires deleting it (`make clean`).
 - Avatars are stored on the server's disk (`MEDIA_DIR`), so this folder must be a persistent volume once the application runs in Docker. Animated GIFs keep only their first frame.
 - Uploads are not rate limited yet.
+- The game engine is not connected to the WebSocket layer yet, and the game has no interface yet.
+- No French word list is included yet: the game tests use a small built-in list.
 - In development, the frontend calls the backend directly (`http://localhost:8000`, with CORS enabled for the local frontend). Behind the reverse proxy, the application will use a single origin.
 
 ### Privacy Policy and Terms of Service
@@ -356,4 +398,8 @@ Session and profile endpoints:
 06/12/2026:
 	mlorenzo:
 		- Privacy policy draft
+	avauclai:
+		- Game engine, dictionary and syllable generator
+		- Game tests
+		- WebSocket protocol draft (docs/protocol.md)
 ```
