@@ -204,6 +204,7 @@ Currently implemented: **`users`**.
 | Game engine | Server-side game rules, independent from the network: random first player, fixed turn order that skips eliminated players, hidden turn timer, lives, elimination, winner and final ranking. | avauclai |
 | Word validation | A submitted word must contain the current syllable, exist in the dictionary and not have been played yet in the game. Case and accents are ignored (`Élève` = `eleve`). | avauclai |
 | Syllable generator | Syllables of 2 or 3 letters are ranked by how many dictionary words contain them. The difficulty (easy, medium, hard) chooses a band of that ranking, and the same syllable never comes twice in a row. | avauclai |
+| French word list | 159,916 French word forms from Lexique 4, including plurals, feminines and conjugated verbs, with abbreviations and onomatopoeias filtered out. A script rebuilds the list from the source. | avauclai |
 | Game settings | Lives, minimum and maximum turn duration, and number of players can be set per game, with defaults and validated ranges. | avauclai |
 | WebSocket protocol | One documented message format for rooms and games, shared by the backend and the frontend (`docs/protocol.md`). | avauclai |
 
@@ -243,9 +244,9 @@ Currently implemented: **`users`**.
 
 **Why:** the game is the heart of the project. It is a real-time word game: players take turns, and each one must type a word containing a given syllable before a hidden timer runs out.
 
-**Implemented so far:** the game engine (`backend/app/game/`), written as plain Python with no network, database or clock access. The server is authoritative: clients only send intentions (submit a word, leave), and the engine decides and returns the events to broadcast, in the `{type, payload}` format of the WebSocket protocol. The current time is passed in by the caller, which makes the engine deterministic and easy to test. It covers word validation (syllable, dictionary, words already played), turn order, the hidden turn timer, lives, elimination, the winner and the final ranking. The behavior is covered by 56 automated tests (25 for words and syllables, 31 for the game rules). The message format between the server and the browsers is documented in `docs/protocol.md`.
+**Implemented so far:** the game engine (`backend/app/game/`), written as plain Python with no network, database or clock access. The server is authoritative: clients only send intentions (submit a word, leave), and the engine decides and returns the events to broadcast, in the `{type, payload}` format of the WebSocket protocol. The current time is passed in by the caller, which makes the engine deterministic and easy to test. It covers word validation (syllable, dictionary, words already played), turn order, the hidden turn timer, lives, elimination, the winner and the final ranking. Words are checked against a list of 159,916 French word forms built from Lexique 4, and every syllable that can be drawn appears in at least 50 words, so there is always an answer. The behavior is covered by 77 automated tests (25 for words and syllables, 31 for the game rules, 21 on the real word list). The message format between the server and the browsers is documented in `docs/protocol.md`.
 
-**Still to do for this module:** connect the engine to the WebSocket layer, the game interface (with elsahin), and a real French word list.
+**Still to do for this module:** connect the engine to the WebSocket layer, and the game interface (with elsahin).
 
 **Member:** avauclai
 
@@ -304,8 +305,9 @@ Currently implemented: **`users`**.
 - Game engine (`backend/app/game/engine.py`): game states, turn order, hidden turn timer, lives, elimination, winner and ranking, as events ready to be sent over the WebSocket.
 - Dictionary (`dictionary.py`): word normalization (lowercase, no accents, ligatures expanded) and a read-only word set shared by every room.
 - Syllable generator (`syllables.py`): syllables ranked by frequency, three difficulty levels.
+- French word list built from Lexique 4 (`scripts/build_wordlist.py`, `backend/app/game/data/words.txt`), and shared loading of the game data (`resources.py`).
 - Game settings with validation, for game customization.
-- 56 automated tests for the game (words, syllables and game rules).
+- 77 automated tests for the game (words, syllables, game rules and the real word list).
 - WebSocket protocol for rooms and games (`docs/protocol.md`).
 
 ### elsahin
@@ -369,7 +371,6 @@ Real-time messages (rooms and games) go through a WebSocket. Their format, every
 - Avatars are stored on the server's disk (`MEDIA_DIR`), so this folder must be a persistent volume once the application runs in Docker. Animated GIFs keep only their first frame.
 - Uploads are not rate limited yet.
 - The game engine is not connected to the WebSocket layer yet, and the game has no interface yet.
-- No French word list is included yet: the game tests use a small built-in list.
 - In development, the frontend calls the backend directly (`http://localhost:8000`, with CORS enabled for the local frontend). Behind the reverse proxy, the application will use a single origin.
 
 ### Privacy Policy and Terms of Service
@@ -377,6 +378,8 @@ Real-time messages (rooms and games) go through a WebSocket. Their format, every
 ### License
 
 ### Credits
+
+- **Lexique 4** (http://www.lexique.org), by Boris New, Christophe Pallier, Gauvain Schalchli, Jessica Bourgin, Manuel Gimenes and contributors, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The game word list (`backend/app/game/data/words.txt`) is a modified version of it (normalized and filtered word forms) and is distributed under the same license. See `backend/app/game/data/README.md`.
 
 ### Timeline
 
@@ -402,4 +405,6 @@ Real-time messages (rooms and games) go through a WebSocket. Their format, every
 		- Game engine, dictionary and syllable generator
 		- Game tests
 		- WebSocket protocol draft (docs/protocol.md)
+		- Public room list, room codes and links in the protocol
+		- French word list from Lexique 4
 ```

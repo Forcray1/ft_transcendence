@@ -63,14 +63,57 @@ Each member has a role:
 
 The **host** is the creator of the room. If the host leaves, the oldest remaining member becomes host.
 
+Each room has a **code** (`room_id`): 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`
+(no `0`/`O` or `1`/`I`/`L`, which are easy to confuse), for example `K3F9X2`. Codes are case-insensitive.
+There are three ways to join a room:
+- from the **public room list** (section 3.1), for rooms whose visibility is `public`,
+- by typing the **code**,
+- with a **link** `https://<host>/room/<code>`, which opens the room page and sends `room.join` with that code.
+
+A `private` room is never listed, but it can be joined with its code or link.
+
+### 3.1 Public room list
+
+The lobby page subscribes to the list of public rooms and receives it in real time.
+
+| Direction | Type | Payload |
+|---|---|---|
+| client → server | `lobby.subscribe` | `{}` |
+| client → server | `lobby.unsubscribe` | `{}` (also implicit when the user joins a room or closes the socket) |
+| server → client | `lobby.rooms` | the full list, see below |
+
+The server sends `lobby.rooms` right after `lobby.subscribe`, then each time a public room is created, closed,
+changes its member count, its settings or its status. To limit traffic, it sends at most **one update per second**.
+
+```json
+{
+  "type": "lobby.rooms",
+  "payload": {
+    "rooms": [
+      {
+        "room_id": "K3F9X2",
+        "host": { "id": 12, "display_name": "alice" },
+        "players": 3,
+        "max_players": 16,
+        "spectators": 1,
+        "status": "waiting",
+        "settings": { "lives": 2, "min_turn_seconds": 10, "max_turn_seconds": 20, "difficulty": "medium" }
+      }
+    ]
+  }
+}
+```
+
+`status` is `waiting` (players can join) or `running` (a game is in progress: a user who joins becomes a spectator).
+
 ### Client → server
 
 | Type | Payload | Effect |
 |---|---|---|
-| `room.create` | `{ "settings"?: Settings }` | Creates a room, the sender joins it as host and player. |
-| `room.join` | `{ "room_id": string, "as": "player" \| "spectator" }` | Joins a room (from the lobby list, a link, or a chat invite). |
+| `room.create` | `{ "settings"?: Settings, "visibility"?: "public" \| "private" }` | Creates a room (default `public`), the sender joins it as host and player. |
+| `room.join` | `{ "room_id": string, "as": "player" \| "spectator" }` | Joins a room by its code (from the public list, a typed code, a link or a chat invite). |
 | `room.leave` | `{}` | Leaves the room. During a game, a player who leaves is eliminated. |
-| `room.settings` | `Settings` (partial) | Host only, not during a game. Changes the settings of the next game. |
+| `room.settings` | `Settings` (partial), and optionally `"visibility"` | Host only, not during a game. Changes the settings of the next game, or makes the room public or private. |
 | `room.start` | `{}` | Host only. Starts a game with every member whose role is `player`. |
 
 `Settings` (module #7; `GameSettings` in the engine checks the numbers, `difficulty` selects the `SyllablePool`):
@@ -92,7 +135,8 @@ The **host** is the creator of the room. If the host leaves, the oldest remainin
 {
   "type": "room.state",
   "payload": {
-    "room_id": "k3f9x2",
+    "room_id": "K3F9X2",
+    "visibility": "public",
     "host": 12,
     "settings": { "lives": 2, "min_turn_seconds": 10, "max_turn_seconds": 20, "difficulty": "medium" },
     "members": [
@@ -170,6 +214,7 @@ After a public rejection it is still the same player's turn: they can try again 
 
 **`game.explosion`**: time is up: `{ "player": 31, "lives": 1, "syllable": "at" }`. `lives` is what remains.
 Followed by `game.player_eliminated` if `lives` is 0, then by `game.turn` or `game.over`.
+The next player gets a **new syllable** (the one that exploded is not kept).
 
 **`game.player_eliminated`**: `{ "player": 31, "reason": "exploded" | "left" }`.
 
@@ -234,8 +279,11 @@ game.submit_word "chateau"► ────────────────�
 - The engine returns `Event(type, payload, to)`. `to=None`: send to the whole room. Otherwise: send only to that user, with the `id` of the request that caused it.
 - The `Dictionary` and the three `SyllablePool` (one per difficulty) are built once at startup and shared by all rooms.
 
-## 9. Open questions
+## 9. Decisions and open questions
 
+Decided (product owner, day 6):
+- After an explosion, a new syllable is drawn for the next player.
+- Rooms can be joined from a public room list, with a code, or with a link. A room can be public or private.
+
+Still open:
 - Chat (`chat.*`), presence and game invites (modules #12 and #13) will be added here by their owners, in the same format.
-- Should we show a list of public rooms (`lobby.rooms`), or only join by link/code?
-- Do we keep the syllable after an explosion (harder) or draw a new one (current engine behavior)?
