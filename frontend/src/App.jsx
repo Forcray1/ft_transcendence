@@ -1,9 +1,11 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import Footer from "./components/Footer";
 import NavBar from "./components/NavBar";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { useAuth } from "./context/AuthContext";
 import EditProfilePage from "./pages/EditProfilePage";
 import LoginPage from "./pages/LoginPage";
+import PrivacyPage from "./pages/PrivacyPage";
 import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
 
@@ -17,6 +19,8 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          {/* Public legal pages: not wrapped in ProtectedRoute, and before the "*" route */}
+          <Route path="/privacy" element={<PrivacyPage />} />
           <Route
             path="/profile/:id"
             element={
@@ -40,6 +44,7 @@ export default function App() {
           />
         </Routes>
       </main>
+      <Footer />
     </>
   );
 }

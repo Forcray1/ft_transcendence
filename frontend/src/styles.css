@@ -65,3 +65,41 @@ body {
 [role="status"] {
   color: #047857;
 }
+
+/* --- Footer and legal pages --- */
+.footer {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 1rem;
+  margin-top: 2rem;
+  border-top: 1px solid #e5e7eb;
+  color: #6b7280;
+}
+
+.legal h2 {
+  margin-top: 2rem;
+  font-size: 1.15rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.legal table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.legal th,
+.legal td {
+  padding: 0.5rem;
+  border: 1px solid #e5e7eb;
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal th {
+  background: #f3f4f6;
+}

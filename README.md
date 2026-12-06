@@ -353,4 +353,7 @@ Session and profile endpoints:
 		- Added done parts of the README
 		- Profiles working with basic frontend
 		- Update requirements
+06/12/2026:
+	mlorenzo:
+		- Privacy policy draft
 ```

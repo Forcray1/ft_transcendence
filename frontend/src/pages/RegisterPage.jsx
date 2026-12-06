@@ -84,6 +84,9 @@ export default function RegisterPage() {
           required
         />
       </div>
+		<p className="muted">
+        By creating an account, you agree to our <Link to="/privacy">Privacy Policy</Link>.
+      </p>
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={busy}>
         {busy ? "Creating Account..." : "Sign Up"}
