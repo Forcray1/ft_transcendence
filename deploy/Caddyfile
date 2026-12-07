@@ -20,17 +20,25 @@ transcendance.codeky.fr {
 }
 
 # Direct access to the API only: /api/... and /ws, the root opens the docs.
+# `handle` blocks are exclusive and tried in order of specificity, so the
+# catch-all 404 cannot shadow the proxy (a bare `respond` would run first).
 api.transcendance.codeky.fr {
-	redir / /api/docs 302
-
 	@api path /api/* /ws
-	reverse_proxy @api https://127.0.0.1:8443 {
-		transport http {
-			tls_insecure_skip_verify
+	handle @api {
+		reverse_proxy https://127.0.0.1:8443 {
+			transport http {
+				tls_insecure_skip_verify
+			}
 		}
 	}
 
-	respond 404
+	handle / {
+		redir /api/docs 302
+	}
+
+	handle {
+		respond "Not found" 404
+	}
 
 	log {
 		output file /var/log/caddy/api.transcendance.codeky.fr.log
