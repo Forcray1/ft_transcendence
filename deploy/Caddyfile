@@ -1,0 +1,39 @@
+# ft_transcendence on the public domains, appended to /etc/caddy/Caddyfile
+# by deploy/caddy-setup.sh. Caddy gets the Let's Encrypt certificates and
+# forwards to the project's nginx, which only listens on 127.0.0.1:8443
+# (self-signed certificate on loopback, hence tls_insecure_skip_verify).
+
+# The site: frontend, /api and the WebSocket /ws on one origin.
+transcendance.codeky.fr {
+	encode gzip zstd
+
+	reverse_proxy https://127.0.0.1:8443 {
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
+
+	log {
+		output file /var/log/caddy/transcendance.codeky.fr.log
+		format json
+	}
+}
+
+# Direct access to the API only: /api/... and /ws, the root opens the docs.
+api.transcendance.codeky.fr {
+	redir / /api/docs 302
+
+	@api path /api/* /ws
+	reverse_proxy @api https://127.0.0.1:8443 {
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
+
+	respond 404
+
+	log {
+		output file /var/log/caddy/api.transcendance.codeky.fr.log
+		format json
+	}
+}

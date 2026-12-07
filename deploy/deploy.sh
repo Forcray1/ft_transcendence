@@ -69,6 +69,13 @@ if [ ! -f .env ]; then
     chmod 600 .env
 fi
 
+# Settings of this server, added if missing (a value changed by hand is kept).
+ensure_env() {
+    grep -q "^$1=" .env || { printf '%s=%s\n' "$1" "$2" >> .env; log ".env: added $1=$2"; }
+}
+# Behind Caddy, which serves the public domains: not reachable directly.
+ensure_env BIND_ADDRESS 127.0.0.1
+
 # 3. Build and restart. Data stays in the Docker volumes.
 log "building and starting the containers"
 docker compose up -d --build --remove-orphans --wait --wait-timeout 300

@@ -128,7 +128,13 @@ git merge main          # or any change to deploy
 git push                # starts the "Deploy to production" workflow
 ```
 
-The progress and the result are in the repository's **Actions** tab. The workflow can also be started by hand from that tab (only for the `production` branch). The site is then at `https://<server>:8443` (from the tailnet or the local network).
+The progress and the result are in the repository's **Actions** tab. The workflow can also be started by hand from that tab (only for the `production` branch).
+
+**Public addresses:**
+- **https://transcendance.codeky.fr**: the site. The frontend, the API (`/api/...`) and the WebSocket (`/ws`) share this one origin, so the session cookie needs no CORS.
+- **https://api.transcendance.codeky.fr**: direct access to the API only (`/api/...`, `/ws`). The root opens the interactive documentation, and every other path answers 404.
+
+The server's Caddy (`deploy/Caddyfile`) serves both domains with Let's Encrypt certificates and forwards to the project's nginx. On the server, nginx only listens on `127.0.0.1:8443` (`BIND_ADDRESS=127.0.0.1`), so the stack cannot be reached without Caddy.
 
 **How it works** (`.github/workflows/deploy.yml`, `deploy/`):
 1. The GitHub runner joins the tailnet with a short-lived, tagged Tailscale node (`tag:ci`).
@@ -150,7 +156,8 @@ The progress and the result are in the repository's **Actions** tab. The workflo
      ```
      (if the policy already uses `acls` instead of `grants`, add the equivalent rule there).
    - In **Settings → OAuth clients**, create a client with the `auth_keys` write scope and the tag `tag:ci`.
-3. GitHub repository (the owner or an admin): **Settings → Secrets and variables → Actions**, add `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` and `DEPLOY_SSH_KEY`. The setup script prints the last three. Then delete the key file it wrote on the server.
+3. Public domains: point the DNS `A` records of both domains to the server's public IP, then run `sudo bash caddy-setup.sh` from the `deploy/` folder. The script backs up `/etc/caddy/Caddyfile`, adds `deploy/Caddyfile` once, validates the result and reloads Caddy, or restores the backup if the configuration is invalid.
+4. GitHub repository (the owner or an admin): **Settings → Secrets and variables → Actions**, add `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` and `DEPLOY_SSH_KEY`. The setup script prints the last three. Then delete the key file it wrote on the server.
 
 **Useful commands on the server** (as an administrator):
 
@@ -455,6 +462,7 @@ Design choices:
 | French word list | 159,916 French word forms from Lexique 4, including plurals, feminines and conjugated verbs, with abbreviations and onomatopoeias filtered out. A script rebuilds the list from the source. | avauclai |
 | Game settings | Lives, minimum and maximum turn duration, and number of players can be set per game, with defaults and validated ranges. | avauclai |
 | WebSocket protocol | One documented message format for rooms and games, shared by the backend and the frontend (`docs/protocol.md`). | avauclai |
+| Public hosting and automatic deployment | Every push to `production` is deployed to https://transcendance.codeky.fr by a GitHub Actions workflow, through Tailscale and a restricted SSH key, as an isolated user with rootless Docker. | zakburak |
 | One-command deployment over HTTPS | `make up` starts the database, the backend and the nginx reverse proxy. The site is served only over HTTPS, and HTTP redirects to it. | zakburak |
 | Health check | `GET /api/health` checks that the API and the database answer. Docker uses it to start nginx only once the backend is ready. | zakburak |
 | Safe production settings | In production, the backend refuses to start with a weak secret, non-`Secure` cookies or SQLite, and CORS is closed. | zakburak |

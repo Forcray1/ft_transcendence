@@ -60,8 +60,10 @@ services:
       # Only this variable is replaced in the config template.
       NGINX_ENVSUBST_FILTER: ^HTTPS_PORT$$
     ports:
-      - "${HTTPS_PORT:-8443}:443"
-      - "${HTTP_PORT:-8080}:80"
+      # BIND_ADDRESS=127.0.0.1 on the server: only the host's reverse proxy
+      # (Caddy, with the public domains) can reach it.
+      - "${BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-8443}:443"
+      - "${BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-8080}:80"
     volumes:
       - certs:/etc/nginx/certs
     depends_on:
