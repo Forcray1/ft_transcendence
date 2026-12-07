@@ -17,7 +17,7 @@ from app.models.user import User
 from app.schemas.auth import LoginIn, RegisterIn
 from app.schemas.user import UserMe
 
-router = APIRouter(prefix="/api/auth", tags=["auth"])
+router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def _set_session_cookie(response: Response, user_id: int) -> None:

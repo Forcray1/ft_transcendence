@@ -32,6 +32,8 @@ All settings live in a `.env` file at the repository root. It is never committed
 | Variable | Meaning | Default |
 |---|---|---|
 | `SECRET_KEY` | Secret used to sign session tokens. Never commit it. | random value |
+| `APP_ENV` | `development` (local) or `production`. Docker always uses `production`, where the backend refuses to start without a strong `SECRET_KEY` (32+ characters), `Secure` cookies and PostgreSQL. | `development` |
+| `LOG_LEVEL` | Backend log level (`DEBUG`, `INFO`, `WARNING`...) | `INFO` |
 | `COOKIE_SECURE` | Local run only: `true` sends the session cookie only over HTTPS. Docker always uses `true`. | `false` |
 | `DATABASE_URL` | Local run only. Docker builds the PostgreSQL address itself. | `sqlite:///./spike.db` |
 | `POSTGRES_USER`, `POSTGRES_DB` | PostgreSQL user and database (Docker) | `transcendence` |
@@ -39,6 +41,8 @@ All settings live in a `.env` file at the repository root. It is never committed
 | `HTTPS_PORT`, `HTTP_PORT` | Ports published on the host. HTTP only redirects to HTTPS. | `8443`, `8080` |
 | `CERT_HOSTS` | Names and IPs covered by the self-signed certificate, comma-separated | `localhost,127.0.0.1` |
 | `MEDIA_DIR` | Local run only: folder for uploaded avatars. Docker uses a volume. | `./media` |
+| `CORS_ORIGINS` | Optional, comma-separated origins allowed to call the API with cookies | the Vite dev server in development, none in production |
+| `API_DOCS` | Optional, `false` hides the interactive API documentation | `true` |
 
 The frontend optionally reads `VITE_API_URL`, the address of the backend (default `http://localhost:8000` in development, empty in the Docker build so the API is called on the same origin).
 
@@ -104,11 +108,13 @@ npm run dev           # development server
 With Docker:
 - Application: https://localhost:8443
 - API: https://localhost:8443/api/
+- Interactive API documentation: https://localhost:8443/api/docs
+- Health check: https://localhost:8443/api/health
 - WebSocket: wss://localhost:8443/ws
 
 Without Docker:
 - API (local): http://127.0.0.1:8000
-- Interactive API documentation: http://127.0.0.1:8000/docs
+- Interactive API documentation: http://127.0.0.1:8000/api/docs
 - Frontend (local): http://localhost:5173
 - Uploaded avatars are served by the backend under `/api/media/avatars/`
 
@@ -406,6 +412,10 @@ Design choices:
 | French word list | 159,916 French word forms from Lexique 4, including plurals, feminines and conjugated verbs, with abbreviations and onomatopoeias filtered out. A script rebuilds the list from the source. | avauclai |
 | Game settings | Lives, minimum and maximum turn duration, and number of players can be set per game, with defaults and validated ranges. | avauclai |
 | WebSocket protocol | One documented message format for rooms and games, shared by the backend and the frontend (`docs/protocol.md`). | avauclai |
+| One-command deployment over HTTPS | `make up` starts the database, the backend and the nginx reverse proxy. The site is served only over HTTPS, and HTTP redirects to it. | zakburak |
+| Health check | `GET /api/health` checks that the API and the database answer. Docker uses it to start nginx only once the backend is ready. | zakburak |
+| Safe production settings | In production, the backend refuses to start with a weak secret, non-`Secure` cookies or SQLite, and CORS is closed. | zakburak |
+| Unexpected errors | A bug returns the common JSON error format (`internal_error`) without any internal detail, and its traceback goes to the server log. Unknown routes and wrong methods also answer in the common format (`not_found`, `method_not_allowed`). | zakburak |
 
 ---
 
@@ -416,7 +426,7 @@ Design choices:
 | # | Module | Type | Points | Team member(s) |
 |---|---|---|---|---|
 | 1 | Real-time sockets | Major | 2 | |
-| 2 | Framework front + back | Major | 2 | |
+| 2 | Framework front + back | Major | 2 | zakburak (backend), elsahin (frontend) |
 | 3 | ORM | Minor | 1 | zakburak |
 | 4 | Web-based game | Major | 2 | avauclai |
 | 5 | Multiplayer 3+ | Major | 2 | avauclai |
@@ -436,6 +446,21 @@ Design choices:
 #### 1. Real-time sockets
 
 #### 2. Framework front + back
+
+**Why:** a backend framework gives routing, validation and documentation for free, so the team can focus on the features. FastAPI was chosen for its native support of asynchronous code and WebSockets (needed for the real-time game), Pydantic validation, and automatic OpenAPI documentation.
+
+**Implemented so far (backend):**
+- `app/main.py` builds the application (`create_app()`): settings check, logging, CORS (development only), the common error handlers, the routes and the media files.
+- `app/api/router.py` gathers every REST route under `/api`. To add a feature, create `app/api/<feature>.py` with its own `APIRouter(prefix="/<feature>")` and include it there.
+- `app/core/config.py` reads every setting from the environment once, with a development and a production mode (see Configuration).
+- `app/core/errors.py` gives every error the same JSON format, including framework errors and unexpected errors (no traceback sent to the client).
+- Layers: `api/` (routes), `schemas/` (Pydantic input and output), `services/` (logic), `models/` (SQLAlchemy), `core/` (configuration, database, security, errors).
+- The interactive documentation is served under `/api/docs`, also behind nginx.
+- 12 automated tests for the health check, the error format and the configuration checks.
+
+**Still to do for this module (backend):** the WebSocket entry point (`/ws`), with module #1.
+
+**Member:** zakburak (backend)
 
 #### 3. ORM
 
@@ -512,6 +537,8 @@ Design choices:
 - Database schema and ER diagram: 10 tables covering users, friends, blocks, chat, matches and achievements, with constraints, cascades and indexes.
 - ORM: SQLAlchemy models for every table, shared helpers (UTC timestamps, string enums, constraint naming convention), and foreign keys enforced on SQLite too.
 - Alembic migrations: initial migration, applied automatically in Docker, plus `make migrate` and `make revision`. 10 tests for the migrations and the schema rules.
+- Backend foundation: application factory, one `/api` router for every feature, settings with a development and a production mode (the backend refuses to start with unsafe settings in production), CORS limited to development, API documentation under `/api/docs`, and a health check used by Docker.
+- Error handling: the common error format extended to framework errors and unexpected errors (logged on the server, never exposed to the client), with optional `details`. 12 tests.
 
 ### avauclai
 
@@ -549,7 +576,7 @@ Design choices:
 
 ### Usage documentation
 
-Authentication endpoints (the full interactive documentation is available on `/docs`):
+Authentication endpoints (the full interactive documentation is available on `/api/docs`):
 
 | Method | Path | Success | Errors |
 |---|---|---|---|

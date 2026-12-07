@@ -27,6 +27,9 @@ services:
       dockerfile: backend/Dockerfile
     restart: unless-stopped
     environment:
+      # Production mode: the backend refuses to start with unsafe settings.
+      APP_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env (make env creates it)}
       # Served over HTTPS only, so the session cookie is always Secure.
       COOKIE_SECURE: "true"
@@ -37,6 +40,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # The API answers and reaches the database (GET /api/health).
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
     networks: [internal]
 
   nginx:
@@ -55,7 +65,8 @@ services:
     volumes:
       - certs:/etc/nginx/certs
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks: [internal]
 
 # Only nginx is published on the host; db and backend are reachable

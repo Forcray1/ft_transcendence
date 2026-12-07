@@ -1,40 +1,65 @@
+"""
+Entry point of the backend: `uvicorn app.main:app`.
+
+The tables are created and updated by Alembic migrations (make migrate,
+or automatically when the Docker container starts), not here.
+"""
+
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api import auth, users
+from app.api.router import api_router
 from app.core import config
 from app.core.errors import register_error_handlers
 
-# The tables are created and updated by Alembic migrations (make migrate,
-# or automatically when the Docker container starts), not here.
 
-# StaticFiles refuses to start on a missing folder.
-config.AVATAR_DIR.mkdir(parents=True, exist_ok=True)
+def create_app() -> FastAPI:
+    config.check()
+    logging.basicConfig(
+        level=config.LOG_LEVEL,
+        format="%(levelname)s:     [%(name)s] %(message)s",
+    )
 
-app = FastAPI(title="Auth spike")
+    app = FastAPI(
+        title="ft_transcendence API",
+        summary="Multiplayer word game: accounts, profiles, chat and games.",
+        version="0.1.0",
+        docs_url="/api/docs" if config.API_DOCS else None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json" if config.API_DOCS else None,
+    )
 
-# CORS middleware for local development
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+    # Development only: the Vite server is another origin. Behind nginx,
+    # the frontend and the API share one origin and CORS is not needed.
+    if config.CORS_ORIGINS:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=config.CORS_ORIGINS,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
-register_error_handlers(app)
-app.include_router(auth.router)
-app.include_router(users.router)
+    register_error_handlers(app)
+    app.include_router(api_router)
 
-# Uploaded avatars (user data) and the default image.
-app.mount(
-    f"{config.MEDIA_URL_PREFIX}/avatars",
-    StaticFiles(directory=config.AVATAR_DIR),
-    name="avatars",
-)
-app.mount(
-    f"{config.MEDIA_URL_PREFIX}/defaults",
-    StaticFiles(directory=config.DEFAULTS_DIR),
-    name="defaults",
-)
+    # Uploaded avatars (user data) and the default image.
+    # StaticFiles refuses to start on a missing folder.
+    config.AVATAR_DIR.mkdir(parents=True, exist_ok=True)
+    app.mount(
+        f"{config.MEDIA_URL_PREFIX}/avatars",
+        StaticFiles(directory=config.AVATAR_DIR),
+        name="avatars",
+    )
+    app.mount(
+        f"{config.MEDIA_URL_PREFIX}/defaults",
+        StaticFiles(directory=config.DEFAULTS_DIR),
+        name="defaults",
+    )
+    return app
+
+
+app = create_app()

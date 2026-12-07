@@ -8,7 +8,7 @@ from app.schemas.user import ProfileUpdate, UserMe, UserPublic
 from app.services import avatars
 from app.services import users as users_service
 
-router = APIRouter(prefix="/api/users", tags=["users"])
+router = APIRouter(prefix="/users", tags=["users"])
 
 
 @router.get("/me", response_model=UserMe)
