@@ -11,7 +11,9 @@
 # It updates the clone in ~/Documents/ft_transcendence, creates .env the
 # first time, and rebuilds and restarts the stack with rootless Docker.
 set -euo pipefail
-umask 077
+# Normal file modes for the code; privacy comes from the home folder (700)
+# and from .env (600).
+umask 022
 
 APP_DIR="$HOME/Documents/ft_transcendence"
 BRANCH=production

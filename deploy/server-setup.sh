@@ -1,7 +1,9 @@
 #!/bin/bash
 # One-time setup of the server for the automatic deployment of ft_transcendence.
 #
-#   sudo bash server-setup.sh [first-deployment.bundle]
+#   sudo bash server-setup.sh [--new-key] [first-deployment.bundle]
+#
+#   --new-key  replace the GitHub Actions SSH key (the old one stops working)
 #
 # Read it before running it. It:
 #   1. installs the packages rootless Docker needs (uidmap, slirp4netns);
@@ -24,6 +26,8 @@ SSHD_CONF=/etc/ssh/sshd_config.d/10-durcissement.conf
 # Tailscale addresses (IPv4 and IPv6): the key only works from the tailnet.
 KEY_FROM="100.64.0.0/10,fd7a:115c:a1e0::/48"
 SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPLACE_KEY=0
+if [ "${1:-}" = "--new-key" ]; then REPLACE_KEY=1; shift; fi
 FIRST_BUNDLE="${1:-}"
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -70,15 +74,25 @@ install -o root -g root -m 755 "$SRC_DIR/deploy.sh" "$DEPLOY_BIN"
 SSH_DIR="/home/$APP_USER/.ssh"
 # Owned by root: the deploy user cannot add keys or change the restrictions.
 install -d -o root -g root -m 755 "$SSH_DIR"
-NEW_KEY=""
-if [ ! -s "$SSH_DIR/authorized_keys" ]; then
+KEY_OWNER="${SUDO_USER:-root}"
+KEY_OUT="$(getent passwd "$KEY_OWNER" | cut -d: -f6)/ft_transcendence_deploy_key"
+NEW_KEY=0
+if [ ! -s "$SSH_DIR/authorized_keys" ] || [ "$REPLACE_KEY" = 1 ]; then
     tmp="$(mktemp -d)"
     ssh-keygen -q -t ed25519 -N "" -C "github-actions ft_transcendence deploy" -f "$tmp/key"
     printf 'restrict,from="%s",command="%s" %s\n' "$KEY_FROM" "$DEPLOY_BIN" \
         "$(cat "$tmp/key.pub")" > "$SSH_DIR/authorized_keys"
     chmod 644 "$SSH_DIR/authorized_keys"
-    NEW_KEY="$tmp/key"
+    # The private key only goes to the GitHub secret: hand it over, then delete it.
+    install -o "$KEY_OWNER" -m 600 "$tmp/key" "$KEY_OUT"
+    rm -rf "$tmp"
+    NEW_KEY=1
 fi
+# Private keys left in /tmp by an interrupted earlier run of this script.
+for pub in /tmp/tmp.*/key.pub; do
+    [ -f "$pub" ] && grep -q "github-actions ft_transcendence deploy" "$pub" \
+        && rm -rf "$(dirname "$pub")"
+done
 
 step "5. SSH access for $APP_USER"
 if ! grep -Eq "^AllowUsers .*\b$APP_USER\b" "$SSHD_CONF"; then
@@ -93,24 +107,27 @@ if ! grep -Eq "^AllowUsers .*\b$APP_USER\b" "$SSHD_CONF"; then
     fi
 fi
 
+DEPLOY_STATUS="not run (no bundle given)"
 if [ -n "$FIRST_BUNDLE" ]; then
     step "6. First deployment"
-    as_user "$DEPLOY_BIN" < "$FIRST_BUNDLE"
+    if as_user "$DEPLOY_BIN" < "$FIRST_BUNDLE"; then
+        DEPLOY_STATUS="OK"
+    else
+        DEPLOY_STATUS="FAILED (see the output above)"
+    fi
 fi
 
 step "7. GitHub repository secrets (Settings > Secrets and variables > Actions)"
 TS_IP="$(tailscale ip -4 2>/dev/null | head -1 || true)"
 echo "DEPLOY_HOST        = ${TS_IP:-<the Tailscale IP of this server>}"
 echo "DEPLOY_KNOWN_HOSTS = ${TS_IP:-<ip>} $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
-if [ -n "$NEW_KEY" ]; then
-    owner="${SUDO_USER:-root}"
-    out="$(getent passwd "$owner" | cut -d: -f6)/ft_transcendence_deploy_key"
-    install -o "$owner" -m 600 "$NEW_KEY" "$out"
-    rm -rf "$(dirname "$NEW_KEY")"
-    echo "DEPLOY_SSH_KEY     = the whole content of $out"
+if [ "$NEW_KEY" = 1 ] || [ -f "$KEY_OUT" ]; then
+    echo "DEPLOY_SSH_KEY     = the whole content of $KEY_OUT"
     echo "                     (delete this file once the secret is added)"
 else
-    echo "DEPLOY_SSH_KEY     = unchanged (the key already exists; to replace it,"
-    echo "                     delete $SSH_DIR/authorized_keys and run this script again)"
+    echo "DEPLOY_SSH_KEY     = unchanged (to replace it: run again with --new-key)"
 fi
 echo "TS_OAUTH_CLIENT_ID, TS_OAUTH_SECRET = a Tailscale OAuth client (see the README)"
+echo
+echo "First deployment: $DEPLOY_STATUS"
+[ "$DEPLOY_STATUS" != "FAILED (see the output above)" ]

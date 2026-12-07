@@ -141,7 +141,7 @@ The progress and the result are in the repository's **Actions** tab. The workflo
 - The SSH key is restricted in `authorized_keys`, a root-owned file that the user cannot change: `restrict` (no shell, terminal or forwarding), `command=` (only the deploy script), and `from=` (only from Tailscale addresses).
 
 **One-time setup** (already done for zekypi; for another server, adapt the names in `deploy/`):
-1. On the server, from a copy of the `deploy/` folder: `sudo bash server-setup.sh`. Read the script first. It installs the rootless Docker packages, creates the user, allows it in the SSH configuration (`AllowUsers`), creates the deploy key, and prints the values of the secrets. An optional argument, a git bundle of `production`, also runs the first deployment.
+1. On the server, from a copy of the `deploy/` folder: `sudo bash server-setup.sh`. Read the script first. It installs the rootless Docker packages, creates the user, allows it in the SSH configuration (`AllowUsers`), creates the deploy key, and prints the values of the secrets. An optional argument, a git bundle of `production`, also runs the first deployment. `--new-key` replaces the deploy key (the old one stops working). The script can be run again safely.
 2. Tailscale admin console:
    - In **Access controls**, declare the tag and allow it to reach only SSH on the server:
      ```json

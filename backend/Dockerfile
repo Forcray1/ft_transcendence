@@ -18,9 +18,12 @@ COPY backend/ .
 
 # Run as an unprivileged user. The media folder belongs to it, so the
 # named volume mounted there inherits this ownership on first use.
+# The code stays owned by root but readable by everyone, whatever the file
+# modes were on the machine that built the image (umask, fresh clone).
 RUN useradd --create-home --uid 1000 app \
     && mkdir -p "$MEDIA_DIR" \
-    && chown -R app:app "$MEDIA_DIR"
+    && chown -R app:app "$MEDIA_DIR" \
+    && chmod -R a+rX,go-w /app
 USER app
 
 EXPOSE 8000
