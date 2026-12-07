@@ -33,7 +33,8 @@ api.transcendance.codeky.fr {
 	}
 
 	handle / {
-		redir /api/docs 302
+		# `*`: a first argument starting with / would be read as a matcher.
+		redir * /api/docs 302
 	}
 
 	handle {
