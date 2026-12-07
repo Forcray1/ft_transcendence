@@ -1,8 +1,9 @@
 # WebSocket protocol
 
-> **Status: draft (day 6), to be validated by zakburak (socket layer) and elsahin (game UI).**
-> The game events (`game.*` sent by the server) are already produced by the engine
-> in `backend/app/game/engine.py`. The room messages (`room.*`) are a proposal.
+> **Status:** sections 1, 2, 6, 7 and `system.*` are implemented by the socket layer
+> (`backend/app/ws/`, day 7, zakburak). The game events (`game.*` sent by the server) are
+> produced by the engine in `backend/app/game/engine.py`. The room messages (`room.*`) are a
+> proposal, still to be validated by elsahin (game UI) and wired by avauclai.
 
 ## 1. Connection
 
@@ -10,8 +11,21 @@
 - Authentication: the browser sends the session cookie (HttpOnly) with the handshake.
   The server uses `user_from_token()` from `app/api/deps.py`. No cookie or an invalid cookie:
   the server closes with code **4401**.
+- Logging out (`POST /api/auth/logout`) also closes the user's socket with **4401**, so an open
+  tab stops receiving their messages at once.
+- Origin check: a browser connecting from another site is closed with code **4403**
+  (only this site, and the Vite dev server in development, may open a socket).
 - A user is identified everywhere by their **user id** (integer). Display names and avatars
   come from `room.state` (see below), so game events only carry ids.
+
+### 1.1 Checking the connection: `system.ping`
+
+| Direction | Type | Payload |
+|---|---|---|
+| client → server | `system.ping` | `{}` |
+| server → client | `system.pong` (with the request `id`) | `{ "user": { "id": 12, "display_name": "alice", "avatar_url": "..." }, "server_time": "2026-12-07T11:38:33+00:00" }` |
+
+Useful to test the socket and to know who the server thinks you are.
 
 ## 2. Message format
 
@@ -27,8 +41,12 @@ Every message, in both directions, is one JSON object:
 | `payload` | object | Always present, `{}` when empty. |
 | `id` | string, optional | Set by the client on a request. The server copies it into any `error` or private reply caused by that request, so the client can match them. Broadcast events have no `id`. |
 
-- Maximum message size: **4 KB**. Bigger messages are rejected with `error` `message_too_large`.
-- Invalid JSON or a missing `type`/`payload`: `error` `bad_message`.
+- Maximum message size: **4 KB**. Bigger messages are rejected with `error` `message_too_large`
+  (frames over 64 KB are not even read: the socket is closed with code 1009).
+- Invalid JSON, a missing `type`/`payload`, an `id` that is not a string of 1 to 64 characters,
+  or a binary frame: `error` `bad_message`. The socket stays open.
+- An invalid payload (wrong field type, unknown field) is answered with `bad_message` and a
+  `details` list of the invalid fields: `[{ "loc": ["word"], "msg": "..." }]`.
 
 ### Errors
 
@@ -42,6 +60,7 @@ Every message, in both directions, is one JSON object:
 |---|---|
 | `bad_message` | Invalid JSON, missing field, wrong payload type |
 | `unknown_type` | `type` not in this document |
+| `internal_error` | A bug on the server (logged there); the socket stays open |
 | `message_too_large` | Over 4 KB |
 | `rate_limited` | Too many messages (see section 6) |
 | `room_not_found` | Unknown room id |
@@ -268,11 +287,44 @@ game.submit_word "chateau"► ────────────────�
 | Code | Meaning | What the client should do |
 |---|---|---|
 | 1000 | Normal close | Nothing |
-| 4401 | Not authenticated | Go to the login page |
+| 1001 | Server restarting (deployment) | Reconnect with backoff |
+| 1009 | Frame over 64 KB | Bug in the client: do not reconnect in a loop |
+| 1013 | The client did not read its messages fast enough | Reconnect with backoff |
+| 4401 | Not authenticated, or logged out | Go to the login page |
+| 4403 | Origin not allowed (another site) | Nothing (bug or attack) |
 | 4409 | Replaced by another tab | Show "opened in another tab", do not reconnect |
 | other | Network problem, server restart | Reconnect with backoff (1 s, 2 s, 4 s, max 10 s) |
 
 ## 8. Server implementation notes
+
+The socket layer is in `backend/app/ws/`. A feature adds its messages in its own module of
+`app/ws/handlers/` (imported in `app/ws/handlers/__init__.py`):
+
+```python
+from pydantic import Field
+from app.ws import StrictPayload, WsContext, WsError, manager, ws_router
+
+class SubmitWord(StrictPayload):          # unknown fields are refused
+    word: str = Field(max_length=40)
+
+@ws_router.on("game.submit_word", SubmitWord)   # payload validated before the call
+async def submit_word(ctx: WsContext, data: SubmitWord) -> None:
+    if room is None:
+        raise WsError("not_in_room", "Join a room first")      # error to the sender, with the id
+    ctx.reply("game.word_rejected", {...})                     # private answer, with the id
+    manager.broadcast(f"room:{room_id}", "game.turn", {...})   # to every member of the group
+```
+
+- `manager.send(user_id, ...)`, `manager.broadcast(group, ...)`, `manager.join(group, user_id)`,
+  `manager.leave(group, user_id)`, `manager.is_online(user_id)`. Sending never blocks: a client that
+  does not read is disconnected (1013) instead of slowing down the others.
+- Groups hold user ids, not sockets: a member who reconnects receives the group's messages again,
+  which is what the grace period of section 5 needs. The feature that owns a group removes its members.
+- `@manager.on_connect` / `@manager.on_disconnect` run when a user goes online or offline (a second tab
+  does not count): presence (#11), reconnection grace period (#6), implicit `lobby.unsubscribe`.
+- `ctx.user` (`id`, `display_name`, `avatar_url`) is read once when the socket opens.
+- Handlers of one socket run one after the other. Database work must go through
+  `await run_in_threadpool(...)` so that it does not block the other sockets.
 
 - One `Game` per room, every call protected by one `asyncio.Lock` per room: this is what makes simultaneous submissions safe.
 - A background task per running room calls `game.tick(time.monotonic())` every **100 ms** and broadcasts the returned events.
@@ -284,6 +336,9 @@ game.submit_word "chateau"► ────────────────�
 Decided (product owner, day 6):
 - After an explosion, a new syllable is drawn for the next player.
 - Rooms can be joined from a public room list, with a code, or with a link. A room can be public or private.
+
+Decided (tech lead, day 7):
+- Origin check on the handshake (4403), one socket per user (4409), `system.ping`, close codes 1001/1009/1013.
 
 Still open:
 - Chat (`chat.*`), presence and game invites (modules #12 and #13) will be added here by their owners, in the same format.

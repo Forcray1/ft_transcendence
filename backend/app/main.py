@@ -6,6 +6,7 @@ or automatically when the Docker container starts), not here.
 """
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,6 +15,16 @@ from fastapi.staticfiles import StaticFiles
 from app.api.router import api_router
 from app.core import config
 from app.core.errors import register_error_handlers
+from app.ws.endpoint import router as ws_endpoint
+from app.ws.manager import manager as ws_manager
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    # Shutdown (deploy, restart): close the sockets with 1001 so that the
+    # clients reconnect to the new server on their own.
+    await ws_manager.close_all()
 
 
 def create_app() -> FastAPI:
@@ -30,6 +41,7 @@ def create_app() -> FastAPI:
         docs_url="/api/docs" if config.API_DOCS else None,
         redoc_url=None,
         openapi_url="/api/openapi.json" if config.API_DOCS else None,
+        lifespan=lifespan,
     )
 
     # Development only: the Vite server is another origin. Behind nginx,
@@ -45,6 +57,8 @@ def create_app() -> FastAPI:
 
     register_error_handlers(app)
     app.include_router(api_router)
+    # Real-time messages: wss://<host>/ws (docs/protocol.md).
+    app.include_router(ws_endpoint)
 
     # Uploaded avatars (user data) and the default image.
     # StaticFiles refuses to start on a missing folder.

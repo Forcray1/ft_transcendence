@@ -10,12 +10,15 @@ from app.core.errors import AppError
 from app.core.security import (
     DUMMY_HASH,
     create_session_token,
+    decode_session_token,
     hash_password,
     verify_password,
 )
 from app.models.user import User
 from app.schemas.auth import LoginIn, RegisterIn
 from app.schemas.user import UserMe
+from app.ws.manager import manager as ws_manager
+from app.ws.protocol import CLOSE_NOT_AUTHENTICATED
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -61,8 +64,13 @@ def login(data: LoginIn, response: Response, db: Session = Depends(get_db)):
 
 
 @router.post("/logout", status_code=204)
-def logout(response: Response):
+async def logout(request: Request, response: Response):
     response.delete_cookie(key=config.SESSION_COOKIE_NAME, path="/")
+    # An open tab must stop receiving the user's real-time messages too:
+    # close their WebSocket with 4401 (the client goes to the login page).
+    user_id = decode_session_token(request.cookies.get(config.SESSION_COOKIE_NAME) or "")
+    if user_id is not None:
+        await ws_manager.disconnect_user(user_id, CLOSE_NOT_AUTHENTICATED, "Logged out")
 
 
 @router.get("/me", response_model=UserMe)
