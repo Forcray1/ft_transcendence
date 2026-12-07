@@ -15,7 +15,8 @@
   tab stops receiving their messages at once.
 - Origin check: a browser connecting from another site is closed with code **4403**
   (only this site, and the Vite dev server in development, may open a socket).
-- A user is identified everywhere by their **user id** (integer). Display names and avatars
+- A user is identified everywhere by their **user id**, a random UUID sent as a string
+  (`"5279ed31-2ad7-4b65-9844-dd13a0768807"`). The examples below show short numbers for readability. Display names and avatars
   come from `room.state` (see below), so game events only carry ids.
 
 ### 1.1 Checking the connection: `system.ping`

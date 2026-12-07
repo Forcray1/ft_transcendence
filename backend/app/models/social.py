@@ -4,6 +4,7 @@ Friends (#11) and blocked users (#13).
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from enum import StrEnum
 
@@ -37,14 +38,14 @@ class Friendship(Base):
         ),
     )
 
-    user_low_id: Mapped[int] = mapped_column(
+    user_low_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     # Index: the primary key already covers lookups by user_low_id.
-    user_high_id: Mapped[int] = mapped_column(
+    user_high_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
-    requester_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    requester_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     status: Mapped[FriendshipStatus] = mapped_column(
         str_enum(FriendshipStatus, "status"), default=FriendshipStatus.PENDING
     )
@@ -52,11 +53,11 @@ class Friendship(Base):
     accepted_at: Mapped[datetime | None] = mapped_column(Timestamp)
 
     @staticmethod
-    def pair(a: int, b: int) -> tuple[int, int]:
+    def pair(a: uuid.UUID, b: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID]:
         """(user_low_id, user_high_id) for two user ids."""
         return (a, b) if a < b else (b, a)
 
-    def other(self, user_id: int) -> int:
+    def other(self, user_id: uuid.UUID) -> uuid.UUID:
         """The friend of user_id in this pair."""
         return self.user_high_id if user_id == self.user_low_id else self.user_low_id
 
@@ -69,10 +70,10 @@ class Block(Base):
     __tablename__ = "blocks"
     __table_args__ = (CheckConstraint("blocker_id <> blocked_id", name="not_self"),)
 
-    blocker_id: Mapped[int] = mapped_column(
+    blocker_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    blocked_id: Mapped[int] = mapped_column(
+    blocked_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow)

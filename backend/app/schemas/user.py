@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 
 from pydantic import (
@@ -20,7 +21,7 @@ class UserPublic(BaseModel):
     What any logged-in user may see about another user. No email.
     """
 
-    id: int
+    id: uuid.UUID
     display_name: str
     bio: str | None
     avatar_url: str

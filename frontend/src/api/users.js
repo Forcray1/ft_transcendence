@@ -1,6 +1,11 @@
 import { request } from "./client";
 
-export const getUser = (id) => request(`/api/users/${id}`);
+// Profiles are addressed by display name (case does not matter), not by id.
+export const getUser = (displayName) =>
+  request(`/api/users/${encodeURIComponent(displayName)}`);
+
+// Link to someone's profile page.
+export const profilePath = (displayName) => `/profile/${encodeURIComponent(displayName)}`;
 
 export const updateProfile = (changes) =>
   request("/api/users/me", { method: "PATCH", body: JSON.stringify(changes), headers: { "Content-Type": "application/json" } });

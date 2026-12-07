@@ -45,11 +45,14 @@ def delete_avatar(
     return UserMe.from_user(users_service.remove_avatar(db, user))
 
 
-# Declared AFTER the /me routes, otherwise "me" would be read as a user id.
-@router.get("/{user_id}", response_model=UserPublic)
+# Declared AFTER the /me routes. Profiles are addressed by display name, not
+# by their sequential id, so the URLs do not reveal how many users exist or
+# let anyone walk through every account. "me" cannot be a display name
+# (3 characters minimum).
+@router.get("/{display_name}", response_model=UserPublic)
 def read_user(
-    user_id: int,
+    display_name: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return UserPublic.from_user(users_service.get_user_or_404(db, user_id))
+    return UserPublic.from_user(users_service.get_user_by_name_or_404(db, display_name))

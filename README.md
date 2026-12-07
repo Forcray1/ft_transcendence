@@ -287,7 +287,7 @@ erDiagram
     achievements ||--o{ user_achievements : "unlocked by"
 
     users {
-        int id PK
+        uuid id PK
         string email UK
         string display_name UK
         string password_hash
@@ -298,65 +298,65 @@ erDiagram
         timestamptz created_at
     }
     friendships {
-        int user_low_id PK,FK
-        int user_high_id PK,FK
-        int requester_id FK
+        uuid user_low_id PK,FK
+        uuid user_high_id PK,FK
+        uuid requester_id FK
         string status "pending | accepted"
         timestamptz created_at
         timestamptz accepted_at
     }
     blocks {
-        int blocker_id PK,FK
-        int blocked_id PK,FK
+        uuid blocker_id PK,FK
+        uuid blocked_id PK,FK
         timestamptz created_at
     }
     channels {
-        int id PK
+        uuid id PK
         string kind "global | room | dm"
         string key UK
         timestamptz created_at
     }
     channel_members {
-        int channel_id PK,FK
-        int user_id PK,FK
+        uuid channel_id PK,FK
+        uuid user_id PK,FK
         timestamptz joined_at
         timestamptz last_read_at
     }
     messages {
-        int id PK
-        int channel_id FK
-        int sender_id FK
+        uuid id PK
+        uuid channel_id FK
+        uuid sender_id FK
         string kind "text | game_invite"
         string content
         string room_code
         timestamptz created_at
     }
     matches {
-        int id PK
+        uuid id PK
         string room_code
         json settings
         timestamptz started_at
         timestamptz ended_at
-        int winner_id FK
+        uuid winner_id FK
     }
     match_players {
-        int id PK
-        int match_id FK
-        int user_id FK
+        uuid id PK
+        uuid match_id FK
+        uuid user_id FK
         int rank
         int words_found
         int xp_gained
     }
     achievements {
-        int id PK
+        uuid id PK
         string code UK
         string name
         string description
         int xp_reward
     }
     user_achievements {
-        int user_id PK,FK
-        int achievement_id PK,FK
+        uuid user_id PK,FK
+        uuid achievement_id PK,FK
         timestamptz unlocked_at
     }
 ```
@@ -382,6 +382,7 @@ Design choices:
 - **Deleting an account** removes that user's own data (friendships, blocks, memberships, achievements) with `ON DELETE CASCADE`. It does not break other users' data: their matches and conversations stay, with the deleted user replaced by `NULL` (`ON DELETE SET NULL`).
 - **Enumerations** (`status`, `kind`) are stored as short strings with a `CHECK` constraint instead of native PostgreSQL enums. Adding a value later is a simple migration, and the schema stays compatible with SQLite.
 - **Constraint names follow a convention** (`pk_`, `fk_`, `uq_`, `ck_`, `ix_` prefixes, set in `app/core/db.py`), which Alembic needs in order to change or drop them later.
+- **Ids are random UUIDs** (uuid4) in every table, never sequential numbers: an id seen in an API answer or a message tells nothing about how many rows exist and cannot be guessed (migration 0003).
 - **Indexes** cover the frequent queries: a user's friends, blocks and memberships, a user's match history (`match_players.user_id`, `matches.ended_at`), a channel's history (`messages(channel_id, created_at)`) and the leaderboard.
 
 ### Migrations
@@ -397,9 +398,10 @@ Design choices:
 
 | Field | Type | Constraints |
 |---|---|---|
-| `id` | integer | primary key, generated automatically |
+| `id` | UUID | primary key, random (uuid4), never sequential |
 | `email` | string (254) | unique, indexed, stored in lowercase |
 | `display_name` | string (30) | unique |
+| `display_name_key` | string (30) | the display name in lowercase, set automatically; unique, so `Alice` and `alice` cannot both exist |
 | `password_hash` | string (255) | Argon2 hash, never the password |
 | `avatar_path` | string (255) | nullable (default avatar when empty), stores only the file name |
 | `bio` | string (280) | nullable |
@@ -411,8 +413,8 @@ Design choices:
 
 | Field | Type | Constraints |
 |---|---|---|
-| `user_low_id`, `user_high_id` | integer | primary key together, foreign keys to `users` (cascade), `user_low_id < user_high_id` |
-| `requester_id` | integer | foreign key to `users`, equal to one of the two ids |
+| `user_low_id`, `user_high_id` | UUID | primary key together, foreign keys to `users` (cascade), `user_low_id < user_high_id` |
+| `requester_id` | UUID | foreign key to `users`, equal to one of the two ids |
 | `status` | string | `pending` or `accepted` |
 | `created_at`, `accepted_at` | timestamp with time zone | `accepted_at` is nullable |
 
@@ -420,9 +422,9 @@ Design choices:
 
 | Field | Type | Constraints |
 |---|---|---|
-| `id` | integer | primary key |
-| `channel_id` | integer | foreign key to `channels` (cascade) |
-| `sender_id` | integer | foreign key to `users`, nullable (set to `NULL` if the account is deleted) |
+| `id` | UUID | primary key, random |
+| `channel_id` | UUID | foreign key to `channels` (cascade) |
+| `sender_id` | UUID | foreign key to `users`, nullable (set to `NULL` if the account is deleted) |
 | `kind` | string | `text` or `game_invite` |
 | `content` | string (500) | |
 | `room_code` | string (8) | required when `kind` is `game_invite` |
@@ -434,9 +436,9 @@ Design choices:
 |---|---|---|
 | `matches.settings` | JSON | the room settings (lives, turn durations, difficulty) |
 | `matches.started_at`, `matches.ended_at` | timestamp with time zone | `ended_at >= started_at`, `ended_at` indexed |
-| `matches.winner_id` | integer | foreign key to `users`, nullable |
+| `matches.winner_id` | UUID | foreign key to `users`, nullable |
 | `match_players.rank` | integer | 1 = winner, unique within a match, at least 1 |
-| `match_players.user_id` | integer | foreign key to `users`, nullable, unique within a match, indexed |
+| `match_players.user_id` | UUID | foreign key to `users`, nullable, unique within a match, indexed |
 | `match_players.words_found`, `match_players.xp_gained` | integer | default 0, never negative |
 
 ---
@@ -453,6 +455,7 @@ Design choices:
 | Input validation | Email format, display name pattern and length, and password length are validated in the backend. | mlorenzo |
 | Common error format | Every API error returns the same JSON structure with a code and a message. | mlorenzo |
 | Session check | `GET /api/auth/session` tells the frontend who is logged in when it starts. It always answers 200 (the user, or `null`), so visitors who are not logged in do not cause error lines in the browser console. | mlorenzo |
+| Profile addresses by name | A profile's address is `/profile/<display name>`, not its sequential id, so the URLs neither reveal the number of users nor let anyone walk through every account. Names are unique whatever the case, which also prevents impersonation (`Alice` vs `alice`). | zakburak |
 | Profile page | Shows a user's avatar, display name, bio and join date. Any logged-in user can view any profile. The public view never contains the email, which is only returned to its owner. | mlorenzo |
 | Edit profile | Change the display name and the bio. Only the modified fields are sent and updated. Values are validated in the frontend and in the backend, a display name already taken is reported as a conflict, and unknown fields are rejected. | mlorenzo |
 | Avatar upload | Upload a JPEG, PNG, WebP or GIF image of up to 2 MB, with a preview before sending. The server checks that it is a real image, refuses images with too many pixels, fixes its orientation, crops it to a square and saves it as a new 256 × 256 PNG under a random name. | mlorenzo |
@@ -673,7 +676,7 @@ Session and profile endpoints:
 | PATCH | `/api/users/me` | Update the display name and/or the bio | 401, 409 display name taken, 422 invalid input |
 | PUT | `/api/users/me/avatar` | Upload an avatar (`multipart/form-data`, field `file`) | 401, 413 file too large, 415 not a valid image, 422 too many pixels or empty file |
 | DELETE | `/api/users/me/avatar` | Remove your avatar (back to the default) | 401 |
-| GET | `/api/users/{id}` | The public profile of another user (no email) | 401, 404 user not found |
+| GET | `/api/users/{display_name}` | The public profile of another user (no email). The name is case-insensitive (`Alice` = `alice`); profiles are not reachable by their numeric id | 401, 404 user not found |
 | GET | `/api/media/avatars/<file>.png` | A stored avatar | 404 |
 | GET | `/api/media/defaults/default_avatar.svg` | The default avatar | |
 
@@ -737,4 +740,6 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 		  connection manager (one socket per user, groups, broadcast, presence hooks), system.ping, tests
 		- Logout closes the user's WebSocket (4401)
 		- Security: brute-force limits on login, registration and /ws (nginx, real client IP), Content Security Policy
+		- Profiles addressed by display name (/profile/<name>) instead of the sequential id; names unique whatever the case (migration 0002)
+		- Random UUID primary keys in every table instead of sequential integers, existing accounts kept (migration 0003)
 ```

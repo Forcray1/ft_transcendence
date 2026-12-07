@@ -27,6 +27,7 @@ use `await run_in_threadpool(function, ...)` (fastapi.concurrency).
 """
 
 import logging
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -52,7 +53,7 @@ class WsContext:
         return self.connection.user
 
     @property
-    def user_id(self) -> int:
+    def user_id(self) -> uuid.UUID:
         return self.connection.user_id
 
     def reply(self, type_: str, payload: dict[str, Any] | None = None) -> bool:

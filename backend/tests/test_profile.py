@@ -57,16 +57,48 @@ def test_patch_display_name_conflict(client):
 def test_profile_routes_require_login(client):
     assert client.get("/api/users/me").status_code == 401
     assert client.patch("/api/users/me", json={"bio": "x"}).status_code == 401
-    assert client.get("/api/users/1").status_code == 401
+    assert client.get(f"/api/users/{USER['display_name']}").status_code == 401
 
 
 def test_public_profile_hides_email(logged_client):
-    r = logged_client.get("/api/users/1")
+    r = logged_client.get(f"/api/users/{USER['display_name']}")
     assert r.status_code == 200
+    assert r.json()["display_name"] == USER["display_name"]
     assert "email" not in r.json()
 
 
+def test_profile_lookup_ignores_case(logged_client):
+    r = logged_client.get(f"/api/users/{USER['display_name'].upper()}")
+    assert r.status_code == 200
+    assert r.json()["display_name"] == USER["display_name"]
+
+
+def test_profiles_are_not_reachable_by_id(logged_client):
+    assert logged_client.get("/api/users/1").status_code == 404
+
+
 def test_unknown_user_returns_404(logged_client):
-    r = logged_client.get("/api/users/9999")
+    r = logged_client.get("/api/users/nobody_here")
     assert r.status_code == 404
     assert r.json()["error"]["code"] == "user_not_found"
+
+
+def test_display_name_taken_whatever_the_case(logged_client):
+    other = {"email": "bob@example.com", "display_name": USER["display_name"].upper(), "password": "correct horse battery"}
+    r = logged_client.post("/api/auth/register", json=other)
+    assert r.status_code == 409
+
+
+def test_renaming_to_another_case_of_someone_else_is_refused(client):
+    client.post("/api/auth/register", json=USER)
+    bob = {"email": "bob@example.com", "display_name": "bob", "password": "correct horse battery"}
+    client.post("/api/auth/register", json=bob)
+    client.post("/api/auth/login", json={"email": bob["email"], "password": bob["password"]})
+    r = client.patch("/api/users/me", json={"display_name": USER["display_name"].upper()})
+    assert r.status_code == 409
+
+
+def test_changing_the_case_of_my_own_name_is_allowed(logged_client):
+    r = logged_client.patch("/api/users/me", json={"display_name": USER["display_name"].capitalize()})
+    assert r.status_code == 200
+    assert r.json()["display_name"] == USER["display_name"].capitalize()

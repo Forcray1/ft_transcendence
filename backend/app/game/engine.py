@@ -34,7 +34,7 @@ from typing import Any, Protocol
 
 from app.game.dictionary import Dictionary, is_well_formed, normalize
 
-PlayerId = Hashable  # the user id (int) in practice
+PlayerId = Hashable  # the user id (a UUID) in practice
 
 
 class GameStatus(str, Enum):

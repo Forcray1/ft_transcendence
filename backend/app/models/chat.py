@@ -4,6 +4,7 @@ Chat (#12) and advanced chat (#13): channels, members and stored messages.
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from enum import StrEnum
 
@@ -27,14 +28,14 @@ class Channel(Base):
     kind, so the same channel is never created twice:
       - "global"
       - "room:<room code>"           e.g. "room:K3F9X2"
-      - "dm:<low id>:<high id>"      e.g. "dm:3:7", see Channel.dm_key()
+      - "dm:<low id>:<high id>"      two user UUIDs, see Channel.dm_key()
     """
 
     __tablename__ = "channels"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     kind: Mapped[ChannelKind] = mapped_column(str_enum(ChannelKind, "kind"))
-    key: Mapped[str] = mapped_column(String(64), unique=True)
+    key: Mapped[str] = mapped_column(String(80), unique=True)
     created_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow)
 
     members: Mapped[list[ChannelMember]] = relationship(
@@ -42,7 +43,7 @@ class Channel(Base):
     )
 
     @staticmethod
-    def dm_key(a: int, b: int) -> str:
+    def dm_key(a: uuid.UUID, b: uuid.UUID) -> str:
         low, high = (a, b) if a < b else (b, a)
         return f"dm:{low}:{high}"
 
@@ -55,10 +56,10 @@ class ChannelMember(Base):
 
     __tablename__ = "channel_members"
 
-    channel_id: Mapped[int] = mapped_column(
+    channel_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("channels.id", ondelete="CASCADE"), primary_key=True
     )
-    user_id: Mapped[int] = mapped_column(
+    user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     joined_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow)
@@ -83,10 +84,10 @@ class Message(Base):
         ),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    channel_id: Mapped[int] = mapped_column(ForeignKey("channels.id", ondelete="CASCADE"))
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    channel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("channels.id", ondelete="CASCADE"))
     # NULL once the sender deletes their account: the conversation stays readable.
-    sender_id: Mapped[int | None] = mapped_column(
+    sender_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     kind: Mapped[MessageKind] = mapped_column(

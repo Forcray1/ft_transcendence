@@ -5,6 +5,7 @@ A match is saved once, when the engine sends game.over.
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from typing import Any
 
@@ -20,7 +21,7 @@ class Match(Base):
     __tablename__ = "matches"
     __table_args__ = (CheckConstraint("ended_at >= started_at", name="ends_after_start"),)
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     room_code: Mapped[str | None] = mapped_column(String(8))
     # The room settings used for this game (lives, turn durations, difficulty),
     # as in the WebSocket protocol.
@@ -29,7 +30,7 @@ class Match(Base):
     # Indexed: the history and the leaderboard sort by it.
     ended_at: Mapped[datetime] = mapped_column(Timestamp, index=True)
     # NULL if nobody won, or once the winner deletes their account.
-    winner_id: Mapped[int | None] = mapped_column(
+    winner_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
 
@@ -57,10 +58,10 @@ class MatchPlayer(Base):
         CheckConstraint("xp_gained >= 0", name="xp_not_negative"),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    match_id: Mapped[int] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"))
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    match_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"))
     # NULL once the player deletes their account: the other players keep the match.
-    user_id: Mapped[int | None] = mapped_column(
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     rank: Mapped[int]

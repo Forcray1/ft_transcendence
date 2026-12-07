@@ -59,3 +59,21 @@ def test_session_returns_user_when_logged_in(logged_client):
     r = logged_client.get("/api/auth/session")
     assert r.status_code == 200
     assert r.json()["email"] == USER["email"]
+
+
+def test_session_ids_are_random_uuids(client):
+    import uuid as _uuid
+
+    client.post("/api/auth/register", json=USER)
+    r = client.post("/api/auth/login", json={"email": USER["email"], "password": USER["password"]})
+    assert _uuid.UUID(r.json()["id"]).version == 4
+
+
+def test_token_with_an_old_integer_id_is_refused(client):
+    import jwt as _jwt
+
+    from app.core import config as _config
+
+    old = _jwt.encode({"sub": "1"}, _config.SECRET_KEY, algorithm=_config.ALGORITHM)
+    client.cookies.set(_config.SESSION_COOKIE_NAME, old)
+    assert client.get("/api/auth/me").status_code == 401

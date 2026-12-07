@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "./Avatar";
+import { profilePath } from "../api/users";
 
 export default function NavBar() {
   const { user, logout } = useAuth();
@@ -15,7 +16,7 @@ export default function NavBar() {
 
   return (
     <header className="navbar">
-      <Link to={`/profile/${user.id}`} className="navbar-user">
+      <Link to={profilePath(user.display_name)} className="navbar-user">
         <Avatar src={user.avatar_url} name={user.display_name} size={32} />
         <span>{user.display_name}</span>
       </Link>

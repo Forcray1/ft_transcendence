@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -23,7 +25,7 @@ from app.ws.protocol import CLOSE_NOT_AUTHENTICATED
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _set_session_cookie(response: Response, user_id: int) -> None:
+def _set_session_cookie(response: Response, user_id: uuid.UUID) -> None:
     response.set_cookie(
         key=config.SESSION_COOKIE_NAME,
         value=create_session_token(user_id),

@@ -8,6 +8,7 @@ broadcast to the others; if its queue is full, it is disconnected.
 
 import asyncio
 import contextlib
+import uuid
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -26,12 +27,12 @@ class WsUser:
     needed to know it later). A profile change shows up at the next connection.
     """
 
-    id: int
+    id: uuid.UUID
     display_name: str
     avatar_url: str
 
     def public(self) -> dict[str, Any]:
-        return {"id": self.id, "display_name": self.display_name, "avatar_url": self.avatar_url}
+        return {"id": str(self.id), "display_name": self.display_name, "avatar_url": self.avatar_url}
 
 
 class Connection:
@@ -47,7 +48,7 @@ class Connection:
         self.closed = False
 
     @property
-    def user_id(self) -> int:
+    def user_id(self) -> uuid.UUID:
         return self.user.id
 
     def start(self) -> None:

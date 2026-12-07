@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { getUser } from "../api/users";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { getUser, profilePath } from "../api/users";
 import ProfileCard from "../components/ProfileCard";
 import { useAuth } from "../context/AuthContext";
 
 export default function ProfilePage() {
-  const { id } = useParams(); // "3" from /profile/3 (always a string)
+  const { name } = useParams(); // "alice" from /profile/alice
   const { user } = useAuth();
-  const isMe = String(user.id) === id;
+  // Display names are unique whatever the case: /profile/ALICE is alice.
+  const isMe = user.display_name.toLowerCase() === name.toLowerCase();
 
   const [fetched, setFetched] = useState(null);
   const [error, setError] = useState(null);
@@ -22,7 +23,7 @@ export default function ProfilePage() {
     setLoading(true);
     setError(null);
     setFetched(null);
-    getUser(id)
+    getUser(name)
       .then((profile) => {
         if (!cancelled) setFetched(profile);
       })
@@ -35,7 +36,7 @@ export default function ProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [id, isMe]);
+  }, [name, isMe]);
 
   if (loading) return <p>Loading...</p>;
   if (error) {
@@ -44,6 +45,10 @@ export default function ProfilePage() {
 
   const profile = isMe ? user : fetched;
   if (!profile) return null;
+  // One address per profile: /profile/ALICE becomes /profile/alice.
+  if (profile.display_name !== name) {
+    return <Navigate to={profilePath(profile.display_name)} replace />;
+  }
 
   return (
     <ProfileCard profile={profile}>

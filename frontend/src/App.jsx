@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Footer from "./components/Footer";
 import NavBar from "./components/NavBar";
 import ProtectedRoute from "./components/ProtectedRoute";
+import { profilePath } from "./api/users";
 import { useAuth } from "./context/AuthContext";
 import EditProfilePage from "./pages/EditProfilePage";
 import LoginPage from "./pages/LoginPage";
@@ -22,7 +23,7 @@ export default function App() {
           {/* Public legal pages: not wrapped in ProtectedRoute, and before the "*" route */}
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route
-            path="/profile/:id"
+            path="/profile/:name"
             element={
               <ProtectedRoute>
                 <ProfilePage />
@@ -40,7 +41,7 @@ export default function App() {
           {/* Any other URL: go to the profile, or to the login page */}
           <Route
             path="*"
-            element={<Navigate to={user ? `/profile/${user.id}` : "/login"} replace />}
+            element={<Navigate to={user ? profilePath(user.display_name) : "/login"} replace />}
           />
         </Routes>
       </main>

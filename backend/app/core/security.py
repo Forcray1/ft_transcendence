@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -24,7 +25,7 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_session_token(user_id: int) -> str:
+def create_session_token(user_id: uuid.UUID) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),  # must be a string
@@ -34,7 +35,7 @@ def create_session_token(user_id: int) -> str:
     return jwt.encode(payload, config.SECRET_KEY, algorithm=config.ALGORITHM)
 
 
-def decode_session_token(token: str) -> int | None:
+def decode_session_token(token: str) -> uuid.UUID | None:
     """
     Return the user id, or None if the token is invalid or expired.
     """
@@ -44,6 +45,6 @@ def decode_session_token(token: str) -> int | None:
             config.SECRET_KEY,
             algorithms=[config.ALGORITHM]
             )
-        return int(payload["sub"])
+        return uuid.UUID(payload["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
         return None

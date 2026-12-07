@@ -21,6 +21,7 @@ need no lock. Sending is non-blocking (see Connection.send).
 """
 
 import logging
+import uuid
 from collections.abc import Awaitable, Callable, Iterable
 from typing import Any
 
@@ -34,8 +35,8 @@ Hook = Callable[[WsUser], Awaitable[None]]
 
 class ConnectionManager:
     def __init__(self) -> None:
-        self._connections: dict[int, Connection] = {}
-        self._groups: dict[str, set[int]] = {}
+        self._connections: dict[uuid.UUID, Connection] = {}
+        self._groups: dict[str, set[uuid.UUID]] = {}
         self._on_connect: list[Hook] = []
         self._on_disconnect: list[Hook] = []
 
@@ -87,7 +88,7 @@ class ConnectionManager:
         logger.info("user %s disconnected", connection.user_id)
         await self._run_hooks(self._on_disconnect, connection.user)
 
-    async def disconnect_user(self, user_id: int, code: int, reason: str = "") -> bool:
+    async def disconnect_user(self, user_id: uuid.UUID, code: int, reason: str = "") -> bool:
         """
         Close a user's socket from the server side (logout: 4401). The endpoint
         then runs the usual cleanup and the disconnect hooks. False if offline.
@@ -105,13 +106,13 @@ class ConnectionManager:
             await connection.close(code, "Server restarting")
         self._connections.clear()
 
-    def is_online(self, user_id: int) -> bool:
+    def is_online(self, user_id: uuid.UUID) -> bool:
         return user_id in self._connections
 
-    def online_users(self) -> set[int]:
+    def online_users(self) -> set[uuid.UUID]:
         return set(self._connections)
 
-    def user(self, user_id: int) -> WsUser | None:
+    def user(self, user_id: uuid.UUID) -> WsUser | None:
         """Display information of a connected user."""
         connection = self._connections.get(user_id)
         return connection.user if connection else None
@@ -119,7 +120,7 @@ class ConnectionManager:
     # ---------- sending ----------
 
     def send(
-        self, user_id: int, type_: str, payload: dict[str, Any] | None = None, id_: str | None = None
+        self, user_id: uuid.UUID, type_: str, payload: dict[str, Any] | None = None, id_: str | None = None
     ) -> bool:
         """Send to one user. False if they are not connected."""
         connection = self._connections.get(user_id)
@@ -127,10 +128,10 @@ class ConnectionManager:
 
     def send_many(
         self,
-        user_ids: Iterable[int],
+        user_ids: Iterable[uuid.UUID],
         type_: str,
         payload: dict[str, Any] | None = None,
-        exclude: Iterable[int] = (),
+        exclude: Iterable[uuid.UUID] = (),
     ) -> int:
         """Send to several users. Returns how many were reached."""
         skip = set(exclude)
@@ -141,7 +142,7 @@ class ConnectionManager:
         group: str,
         type_: str,
         payload: dict[str, Any] | None = None,
-        exclude: Iterable[int] = (),
+        exclude: Iterable[uuid.UUID] = (),
     ) -> int:
         """Send to every connected member of a group. Returns how many were reached."""
         return self.send_many(self._groups.get(group, ()), type_, payload, exclude)
@@ -152,10 +153,10 @@ class ConnectionManager:
 
     # ---------- groups ----------
 
-    def join(self, group: str, user_id: int) -> None:
+    def join(self, group: str, user_id: uuid.UUID) -> None:
         self._groups.setdefault(group, set()).add(user_id)
 
-    def leave(self, group: str, user_id: int) -> None:
+    def leave(self, group: str, user_id: uuid.UUID) -> None:
         members = self._groups.get(group)
         if members is None:
             return
@@ -163,14 +164,14 @@ class ConnectionManager:
         if not members:
             del self._groups[group]
 
-    def leave_all(self, user_id: int) -> None:
+    def leave_all(self, user_id: uuid.UUID) -> None:
         for group in [g for g, members in self._groups.items() if user_id in members]:
             self.leave(group, user_id)
 
-    def members(self, group: str) -> set[int]:
+    def members(self, group: str) -> set[uuid.UUID]:
         return set(self._groups.get(group, ()))
 
-    def groups_of(self, user_id: int) -> set[str]:
+    def groups_of(self, user_id: uuid.UUID) -> set[str]:
         return {g for g, members in self._groups.items() if user_id in members}
 
     def reset(self) -> None:

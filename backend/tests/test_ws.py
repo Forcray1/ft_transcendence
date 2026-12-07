@@ -5,6 +5,7 @@ one socket per user, groups and broadcast, presence hooks.
 
 import asyncio
 import json
+import uuid
 
 import pytest
 from starlette.websockets import WebSocketDisconnect
@@ -147,7 +148,7 @@ def test_second_tab_replaces_the_first_with_4409(client):
             assert close_code(first) == protocol.CLOSE_REPLACED
             send(second, "system.ping")
             assert second.receive_json()["type"] == "system.pong"
-            assert manager.online_users() == {1}
+            assert len(manager.online_users()) == 1
 
 
 # ---------- message format and errors ----------
@@ -249,9 +250,11 @@ def test_broadcast_reaches_the_other_members_of_the_group(client):
         for ws in (a, b):
             send(ws, "test.join", {"name": "room:K3F9X2"})
             assert ws.receive_json()["type"] == "test.joined"
+        send(a, "system.ping")
+        alice_id = a.receive_json()["payload"]["user"]["id"]
         send(a, "test.shout", {"name": "room:K3F9X2"})
         assert a.receive_json()["type"] == "test.shout_sent"
-        assert b.receive_json() == {"type": "test.shouted", "payload": {"from": 1}}
+        assert b.receive_json() == {"type": "test.shouted", "payload": {"from": alice_id}}
         # carol is not in the group: her next message is her own pong.
         send(c, "system.ping")
         assert c.receive_json()["type"] == "system.pong"
@@ -286,18 +289,18 @@ def test_presence_hooks(client):
         token = session_cookie(client, "alice")
         with connect(client, token) as first:
             send(first, "system.ping")
-            first.receive_json()
+            alice_id = uuid.UUID(first.receive_json()["payload"]["user"]["id"])
             with connect(client, token) as second:  # replaces the first tab
                 close_code(first)
                 send(second, "system.ping")
                 second.receive_json()
-                assert manager.is_online(1)
+                assert manager.is_online(alice_id)
         # Wait for the server side of the socket to finish.
         for _ in range(100):
-            if not manager.is_online(1):
+            if not manager.is_online(alice_id):
                 break
             asyncio.run(asyncio.sleep(0.01))
-        assert not manager.is_online(1)
+        assert not manager.is_online(alice_id)
         assert events == [("online", "alice"), ("offline", "alice")]
     finally:
         manager._on_connect.remove(online)
@@ -322,7 +325,7 @@ class FakeSocket:
         self.closed_with = code
 
 
-USER_A = WsUser(id=1, display_name="alice", avatar_url="/a.png")
+USER_A = WsUser(id=uuid.uuid4(), display_name="alice", avatar_url="/a.png")
 
 
 def test_slow_client_is_disconnected():
@@ -350,7 +353,7 @@ def test_close_all_flushes_and_closes_with_1001():
         conn = Connection(sock, USER_A)
         local = type(manager)()
         await local.connect(conn)
-        local.send(1, "room.closed", {"reason": "server"})
+        local.send(USER_A.id, "room.closed", {"reason": "server"})
         await local.close_all()
         return sock, local
 

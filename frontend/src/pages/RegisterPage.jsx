@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { profilePath } from "../api/users";
 
 export default function RegisterPage() {
   const { user } = useAuth();
@@ -12,7 +13,7 @@ export default function RegisterPage() {
   const [busy, setBusy] = useState(false);
 
   // Already logged in: go to the profile.
-  if (user) return <Navigate to={`/profile/${user.id}`} replace />;
+  if (user) return <Navigate to={profilePath(user.display_name)} replace />;
 
   async function onSubmit(event) {
     event.preventDefault();

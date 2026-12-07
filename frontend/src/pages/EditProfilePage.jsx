@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import AvatarUploader from "../components/AvatarUploader";
 import ProfileForm from "../components/ProfileForm";
 import { useAuth } from "../context/AuthContext";
+import { profilePath } from "../api/users";
 
 export default function EditProfilePage() {
   const { user } = useAuth();
@@ -12,7 +13,7 @@ export default function EditProfilePage() {
       <AvatarUploader />
       <ProfileForm />
       <p>
-        <Link to={`/profile/${user.id}`}>Back to my profile</Link>
+        <Link to={profilePath(user.display_name)}>Back to my profile</Link>
       </p>
     </section>
   );
