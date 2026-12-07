@@ -8,21 +8,8 @@ export const updateProfile = (changes) =>
 export function uploadAvatar(file) {
   const form = new FormData();
   form.append("file", file);
-  // For FormData, we must NOT set Content-Type header; the browser will set it
-  // with the correct boundary. We pass credentials but skip our custom headers.
-  return fetch("http://localhost:8000/api/users/me/avatar", {
-    method: "PUT",
-    body: form,
-    credentials: "include",
-  }).then(async (response) => {
-    if (response.status === 204) return null;
-    const body = await response.json().catch(() => null);
-    if (!response.ok) {
-      const err = body?.error ?? {};
-      throw new Error(err.message ?? "Upload failed");
-    }
-    return body;
-  });
+  // No Content-Type header: the browser sets it with the multipart boundary.
+  return request("/api/users/me/avatar", { method: "PUT", body: form });
 }
 
 export const removeAvatar = () => request("/api/users/me/avatar", { method: "DELETE" });

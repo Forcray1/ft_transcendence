@@ -1,0 +1,69 @@
+# Whole project in one command: `make up` (or `docker compose up --build`).
+# Open https://localhost:${HTTPS_PORT} (default 8443) and accept the
+# self-signed certificate.
+
+name: ft_transcendence
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-transcendence}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (make env creates it)}
+      POSTGRES_DB: ${POSTGRES_DB:-transcendence}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env (make env creates it)}
+      # Served over HTTPS only, so the session cookie is always Secure.
+      COOKIE_SECURE: "true"
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-transcendence}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-transcendence}
+      MEDIA_DIR: /data/media
+    volumes:
+      - media:/data/media
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    restart: unless-stopped
+    environment:
+      HTTPS_PORT: ${HTTPS_PORT:-8443}
+      CERT_HOSTS: ${CERT_HOSTS:-localhost,127.0.0.1}
+      # Only this variable is replaced in the config template.
+      NGINX_ENVSUBST_FILTER: ^HTTPS_PORT$$
+    ports:
+      - "${HTTPS_PORT:-8443}:443"
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - certs:/etc/nginx/certs
+    depends_on:
+      - backend
+    networks: [internal]
+
+# Only nginx is published on the host; db and backend are reachable
+# from inside this network only.
+networks:
+  internal:
+
+volumes:
+  db-data:
+  media:
+  certs:

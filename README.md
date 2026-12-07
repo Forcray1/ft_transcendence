@@ -16,29 +16,64 @@
 
 ### Prerequisites
 
+To run the whole project (recommended):
+- Docker with Docker Compose v2 (`docker compose`)
+- `make` and `python3` (only used to generate the secrets in `.env`)
+
+For local development without Docker:
 - Linux, macOS, or Windows with WSL
 - Python 3.12 (with the `venv` module)
-- `make`
 - Node.js 18 or newer, with `npm` (for the frontend)
 
 ### Configuration
 
-`make build` creates a `.env` file automatically if it doesn't exist, with a freshly generated random secret. The variables are:
+All settings live in a `.env` file at the repository root. It is never committed; `.env.example` lists every variable. `make up`, `make build` and `make env` create `.env` from `.env.example` if it doesn't exist, with a random `SECRET_KEY` and `POSTGRES_PASSWORD`.
 
-| Variable | Meaning | Default created by `make build` |
+| Variable | Meaning | Default |
 |---|---|---|
 | `SECRET_KEY` | Secret used to sign session tokens. Never commit it. | random value |
-| `COOKIE_SECURE` | `true` to send the session cookie only over HTTPS | `false` (local HTTP) |
-| `DATABASE_URL` | Database address | `sqlite:///./spike.db` |
-| `MEDIA_DIR` | Folder where uploaded avatars are stored | not written by `make build` (defaults to `./media`) |
+| `COOKIE_SECURE` | Local run only: `true` sends the session cookie only over HTTPS. Docker always uses `true`. | `false` |
+| `DATABASE_URL` | Local run only. Docker builds the PostgreSQL address itself. | `sqlite:///./spike.db` |
+| `POSTGRES_USER`, `POSTGRES_DB` | PostgreSQL user and database (Docker) | `transcendence` |
+| `POSTGRES_PASSWORD` | PostgreSQL password (Docker) | random value |
+| `HTTPS_PORT`, `HTTP_PORT` | Ports published on the host. HTTP only redirects to HTTPS. | `8443`, `8080` |
+| `CERT_HOSTS` | Names and IPs covered by the self-signed certificate, comma-separated | `localhost,127.0.0.1` |
+| `MEDIA_DIR` | Local run only: folder for uploaded avatars. Docker uses a volume. | `./media` |
 
-`COOKIE_SECURE` must be `true` once the application is served over HTTPS.
+The frontend optionally reads `VITE_API_URL`, the address of the backend (default `http://localhost:8000` in development, empty in the Docker build so the API is called on the same origin).
 
-The frontend optionally reads `VITE_API_URL`, the address of the backend (default `http://localhost:8000`).
+### Run the project (Docker)
 
-### Run the project
+```bash
+make up               # build and start everything in the background
+```
 
-Run these commands from the repository root. At the moment the project consists of the backend (authentication and profiles) and a basic frontend (login, registration and profile pages).
+Then open **https://localhost:8443** and accept the self-signed certificate warning. The same command without `make` is `docker compose up --build` (after creating `.env`).
+
+```bash
+make logs             # follow the logs of every container
+make ps               # list the containers and their state
+make down             # stop the containers (database and avatars are kept)
+make down-volumes     # stop and DELETE the database, avatars and certificate
+```
+
+Three containers are started. Only nginx is reachable from the host:
+
+| Service | Image | Role |
+|---|---|---|
+| `nginx` | built from `nginx/Dockerfile` | Serves the built React app over HTTPS (TLS 1.2/1.3), redirects HTTP to HTTPS, and forwards `/api/` and the WebSocket `/ws` to the backend |
+| `backend` | built from `backend/Dockerfile` | FastAPI served by uvicorn, as an unprivileged user |
+| `db` | `postgres:16-alpine` | PostgreSQL; the backend waits for its health check before starting |
+
+Data is kept in three Docker volumes: `db-data` (database), `media` (avatars) and `certs` (the certificate, generated on the first start).
+
+To play from another computer, add this machine's hostname or IP to `CERT_HOSTS` in `.env`, run `make down-volumes` once (it also deletes the database) or remove only the `ft_transcendence_certs` volume, then `make up`, and open `https://<hostname>:8443`.
+
+If `.env` is deleted and generated again (for example by `make fclean`), the new `POSTGRES_PASSWORD` no longer matches the existing database: run `make down-volumes`.
+
+### Run locally without Docker (development)
+
+Run these commands from the repository root.
 
 ```bash
 make build            # create the virtual environment, install dependencies, create .env
@@ -62,6 +97,12 @@ npm run dev           # development server
 
 ### Access
 
+With Docker:
+- Application: https://localhost:8443
+- API: https://localhost:8443/api/
+- WebSocket: wss://localhost:8443/ws
+
+Without Docker:
 - API (local): http://127.0.0.1:8000
 - Interactive API documentation: http://127.0.0.1:8000/docs
 - Frontend (local): http://localhost:5173
@@ -142,12 +183,15 @@ npm run dev           # development server
 ### Database
 
 - **SQLAlchemy 2.x** ORM for the data layer.
-- **SQLite** is used for local development and for the automated tests of the authentication backend. PostgreSQL is the target database of the project.
+- **PostgreSQL 16** is the database of the project when it runs with Docker (driver: **psycopg 3**).
+- **SQLite** is used for local development without Docker and for the automated tests.
 
 ### Other technologies and libraries
 
 - **pytest** and **httpx2** for automated tests
 - **make** and a Python virtual environment for the local build, run and test commands
+- **Docker** and **Docker Compose** to run the whole project with one command
+- **nginx** as the HTTPS reverse proxy, with a self-signed certificate generated by **OpenSSL** on the first start
 
 ### Justification of major technical choices
 
@@ -300,6 +344,11 @@ Currently implemented: **`users`**.
 
 ### zakburak
 
+- Docker setup: the whole project starts with one command (`make up` or `docker compose up --build`), with three services (nginx, backend, PostgreSQL), persistent volumes, a database health check and an internal network where only nginx is published.
+- HTTPS: nginx reverse proxy with TLS 1.2/1.3, a self-signed certificate generated on the first start (names configurable with `CERT_HOSTS`), redirection from HTTP to HTTPS, and WebSocket forwarding on `/ws`.
+- Images: the backend runs as an unprivileged user; the frontend is built in a separate stage and served as static files by nginx.
+- `.env.example` with every variable, and `make env`, which generates the secrets.
+
 ### avauclai
 
 - Game engine (`backend/app/game/engine.py`): game states, turn order, hidden turn timer, lives, elimination, winner and ranking, as events ready to be sent over the WebSocket.
@@ -365,13 +414,14 @@ Real-time messages (rooms and games) go through a WebSocket. Their format, every
 ### Known limitations
 
 - Logging out removes the cookie from the browser, but the signed token itself stays valid until it expires (7 days). Server-side session revocation is not implemented.
-- The session cookie is not marked `Secure` in the current local setup, since it runs over plain HTTP. It must be enabled behind HTTPS.
+- The session cookie is marked `Secure` with Docker (HTTPS). In the local setup without Docker it is not, since that runs over plain HTTP.
+- The HTTPS certificate is self-signed, so browsers show a warning that must be accepted once.
 - Login attempts are not rate limited yet.
 - The authentication backend currently creates its tables automatically with SQLAlchemy. Database migrations will replace this. Until then, adding a column (such as `bio`) to an existing local database requires deleting it (`make clean`).
-- Avatars are stored on the server's disk (`MEDIA_DIR`), so this folder must be a persistent volume once the application runs in Docker. Animated GIFs keep only their first frame.
+- Avatars are stored on the server's disk (`MEDIA_DIR`, the `media` volume with Docker). Animated GIFs keep only their first frame.
 - Uploads are not rate limited yet.
 - The game engine is not connected to the WebSocket layer yet, and the game has no interface yet.
-- In development, the frontend calls the backend directly (`http://localhost:8000`, with CORS enabled for the local frontend). Behind the reverse proxy, the application will use a single origin.
+- In development without Docker, the frontend calls the backend directly (`http://localhost:8000`, with CORS enabled for the local frontend). With Docker, nginx serves the frontend and the API on a single origin.
 
 ### Privacy Policy and Terms of Service
 

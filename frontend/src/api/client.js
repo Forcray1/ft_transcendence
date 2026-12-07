@@ -7,8 +7,8 @@ export class ApiError extends Error {
   }
 }
 
-// Backend API base URL
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+// Backend API base URL. Empty string (Docker build): same origin, behind nginx.
+const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 // One place that knows how to talk to the backend.
 export async function request(path, options = {}) {

@@ -8,3 +8,4 @@ pytest
 httpx2
 pillow
 python-multipart
+psycopg[binary]

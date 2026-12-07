@@ -19,10 +19,22 @@ export
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help build run test tests-list freeze clean fclean re
+.PHONY: help build run test tests-list freeze clean fclean re \
+        env up down down-volumes logs ps
+
+COMPOSE   ?= docker compose
 
 help:
-	@echo "Targets:"
+	@echo "Docker (whole project):"
+	@echo "  make up               build and start db + backend + nginx, in the background"
+	@echo "                        then open https://localhost:8443"
+	@echo "  make down             stop the containers (data is kept)"
+	@echo "  make down-volumes     stop and DELETE the database, avatars and certificate"
+	@echo "  make logs             follow the logs of every container"
+	@echo "  make ps               list the containers and their state"
+	@echo "  make env              create .env with random secrets (if missing)"
+	@echo ""
+	@echo "Local backend (without Docker):"
 	@echo "  make build            create the venv, install dependencies, create .env"
 	@echo "  make run              start the API with auto-reload (http://$(HOST):$(PORT))"
 	@echo "  make test             run ALL tests"
@@ -47,12 +59,34 @@ $(VENV)/.installed: $(VENV)/bin/activate requirements.txt
 	$(PIP) install -r requirements.txt
 	touch $@
 
-# create .env with a fresh random SECRET_KEY if it does not exist
+# create .env from .env.example, with fresh random secrets, if it does not exist
+env: .env
+
 .env:
-	@echo "SECRET_KEY=$$($(SYS_PY) -c 'import secrets; print(secrets.token_urlsafe(48))')" > .env
-	@echo "COOKIE_SECURE=false" >> .env
-	@echo "DATABASE_URL=sqlite:///./spike.db" >> .env
+	@cp .env.example .env
+	@SECRET=$$($(SYS_PY) -c 'import secrets; print(secrets.token_urlsafe(48))'); \
+	 DBPASS=$$($(SYS_PY) -c 'import secrets; print(secrets.token_urlsafe(24))'); \
+	 sed -i.bak -e "s/^SECRET_KEY=.*/SECRET_KEY=$$SECRET/" \
+	            -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$$DBPASS/" .env
+	@rm -f .env.bak
 	@echo ".env created (never commit it)"
+
+# ---------- Docker: the whole project (db + backend + nginx/HTTPS) ----------
+up: .env
+	$(COMPOSE) up --build -d
+	@echo "Running: https://localhost:$${HTTPS_PORT:-8443}  (self-signed certificate)"
+
+down:
+	$(COMPOSE) down
+
+down-volumes:
+	$(COMPOSE) down -v
+
+logs:
+	$(COMPOSE) logs -f
+
+ps:
+	$(COMPOSE) ps
 
 run: build
 	$(UVICORN) app.main:app --reload --host $(HOST) --port $(PORT)

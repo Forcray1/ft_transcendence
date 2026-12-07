@@ -1,0 +1,21 @@
+# Build context is the repository root: keep it small and free of secrets.
+.git
+.env
+.env.*
+!.env.example
+.venv
+venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+*.db
+*.sqlite
+*.sqlite3
+media
+cookies.txt
+frontend/node_modules
+frontend/dist
+frontend/.vite
+.vscode
+.idea
+.DS_Store
