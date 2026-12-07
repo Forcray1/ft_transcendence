@@ -16,5 +16,6 @@ RUN npm run build
 FROM nginx:1.27-alpine
 RUN apk add --no-cache openssl
 COPY nginx/templates/ /etc/nginx/templates/
+COPY nginx/snippets/ /etc/nginx/snippets/
 COPY --chmod=755 nginx/15-self-signed-cert.sh /docker-entrypoint.d/
 COPY --from=frontend /frontend/dist /usr/share/nginx/html

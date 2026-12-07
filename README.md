@@ -40,6 +40,8 @@ All settings live in a `.env` file at the repository root. It is never committed
 | `POSTGRES_PASSWORD` | PostgreSQL password (Docker) | random value |
 | `HTTPS_PORT`, `HTTP_PORT` | Ports published on the host. HTTP only redirects to HTTPS. | `8443`, `8080` |
 | `CERT_HOSTS` | Names and IPs covered by the self-signed certificate, comma-separated | `localhost,127.0.0.1` |
+| `BIND_ADDRESS` | Address the published ports listen on. `127.0.0.1` behind a reverse proxy (the server) | `0.0.0.0` |
+| `TRUSTED_PROXIES` | Address range of the reverse proxy whose `X-Forwarded-For` gives the real client IP for the rate limits. Keep the default when nginx is reached directly; the server uses `0.0.0.0/0`, safe there because only its Caddy can reach the port | `127.0.0.1/32` |
 | `MEDIA_DIR` | Local run only: folder for uploaded avatars. Docker uses a volume. | `./media` |
 | `CORS_ORIGINS` | Optional, comma-separated origins allowed to call the API with cookies | the Vite dev server in development, none in production |
 | `API_DOCS` | Optional, `false` hides the interactive API documentation | `true` |
@@ -462,6 +464,10 @@ Design choices:
 | French word list | 159,916 French word forms from Lexique 4, including plurals, feminines and conjugated verbs, with abbreviations and onomatopoeias filtered out. A script rebuilds the list from the source. | avauclai |
 | Game settings | Lives, minimum and maximum turn duration, and number of players can be set per game, with defaults and validated ranges. | avauclai |
 | WebSocket protocol | One documented message format for rooms and games, shared by the backend and the frontend (`docs/protocol.md`). | avauclai |
+| Brute-force protection | Login and registration are limited to 10 attempts per minute per IP (burst of 5), then answer 429 with the common JSON error. Opening WebSockets is limited too (2 per second, 10 at the same time per IP). Behind the server's proxy, the real client IP is used, and a forged `X-Forwarded-For` is ignored. | zakburak |
+| Content Security Policy | The site's pages may only load scripts, styles, images and connections from the site itself, and cannot be embedded in a frame: an injected script (XSS) would not run. | zakburak |
+| WebSocket connection | `wss://<host>/ws`, authenticated with the session cookie, with origin check, message size and rate limits, one socket per user (a new tab replaces the old one), and a common error format. `system.ping` checks the connection. | zakburak |
+| Real-time broadcast | Messages to one user, to a group (room, lobby, chat channel) or to everyone, without a slow client slowing down the others. Members of a group receive its messages again as soon as they reconnect. | zakburak |
 | Public hosting and automatic deployment | Every push to `production` is deployed to https://transcendance.codeky.fr by a GitHub Actions workflow, through Tailscale and a restricted SSH key, as an isolated user with rootless Docker. | zakburak |
 | One-command deployment over HTTPS | `make up` starts the database, the backend and the nginx reverse proxy. The site is served only over HTTPS, and HTTP redirects to it. | zakburak |
 | Health check | `GET /api/health` checks that the API and the database answer. Docker uses it to start nginx only once the backend is ready. | zakburak |
@@ -476,7 +482,7 @@ Design choices:
 
 | # | Module | Type | Points | Team member(s) |
 |---|---|---|---|---|
-| 1 | Real-time sockets | Major | 2 | |
+| 1 | Real-time sockets | Major | 2 | zakburak |
 | 2 | Framework front + back | Major | 2 | zakburak (backend), elsahin (frontend) |
 | 3 | ORM | Minor | 1 | zakburak |
 | 4 | Web-based game | Major | 2 | avauclai |
@@ -495,6 +501,24 @@ Design choices:
 ### Justification and implementation
 
 #### 1. Real-time sockets
+
+**Why:** the game, the chat and the online status need the server to push updates to the browsers immediately. A WebSocket keeps one open connection per tab in both directions, which HTTP requests cannot do.
+
+**Implemented so far:** the socket layer in `backend/app/ws/`, which every real-time feature builds on:
+- `wss://<host>/ws`, authenticated with the session cookie (close code 4401 otherwise). The browser's origin is checked to block other sites (4403). Logging out closes the user's socket (4401).
+- One JSON message format for everything (`{type, payload, id}`), with errors in the same spirit as the REST API (`bad_message`, `unknown_type`, `rate_limited`...). The socket stays open after an error.
+- Limits: 4 KB per message, 20 messages per second per socket, frames over 64 KB refused before being read.
+- One socket per user: a second tab replaces the first one (4409).
+- A connection manager: send to a user, groups (rooms, lobby, chat channels) and broadcast, presence (who is online), and hooks when a user goes online or offline, for the reconnection grace period and the friends' online status.
+- Sending never blocks: each socket has its own queue, and a client that does not read is disconnected instead of slowing down the others.
+- A handler registry: each feature declares its message types in `app/ws/handlers/`, with automatic payload validation (Pydantic).
+- On a deployment, sockets are closed with 1001 so that clients reconnect to the new server.
+- `system.ping` answers `system.pong`, to check a connection end to end.
+- 29 automated tests, plus an end-to-end check through nginx over `wss://`.
+
+**Still to do for this module:** the features plug into it: rooms and game (avauclai), chat (mlorenzo), presence for the friends list (#11). Then the demo of the subject: several browsers receiving live updates, and a killed connection handled gracefully.
+
+**Member:** zakburak
 
 #### 2. Framework front + back
 
@@ -590,6 +614,8 @@ Design choices:
 - Alembic migrations: initial migration, applied automatically in Docker, plus `make migrate` and `make revision`. 10 tests for the migrations and the schema rules.
 - Backend foundation: application factory, one `/api` router for every feature, settings with a development and a production mode (the backend refuses to start with unsafe settings in production), CORS limited to development, API documentation under `/api/docs`, and a health check used by Docker.
 - Error handling: the common error format extended to framework errors and unexpected errors (logged on the server, never exposed to the client), with optional `details`. 12 tests.
+- Security in nginx: rate limits on login, registration and WebSocket opening (per real client IP, behind the proxy too), JSON 429 errors, and a Content Security Policy on the site's pages.
+- WebSocket layer (`backend/app/ws/`): authenticated `/ws` endpoint with origin check, message format and limits, connection manager (one socket per user, groups, broadcast, presence hooks), non-blocking sending, handler registry with payload validation, `system.ping`. 29 tests. Protocol sections 1, 2, 6, 7 and 8 completed in `docs/protocol.md`.
 
 ### avauclai
 
@@ -651,14 +677,13 @@ Session and profile endpoints:
 | GET | `/api/media/avatars/<file>.png` | A stored avatar | 404 |
 | GET | `/api/media/defaults/default_avatar.svg` | The default avatar | |
 
-Real-time messages (rooms and games) go through a WebSocket. Their format, every message type and the error codes are documented in [`docs/protocol.md`](docs/protocol.md).
+Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws` (session cookie required). Their format, every message type, the error and close codes, and how to add a message handler are documented in [`docs/protocol.md`](docs/protocol.md).
 
 ### Known limitations
 
 - Logging out removes the cookie from the browser, but the signed token itself stays valid until it expires (7 days). Server-side session revocation is not implemented.
 - The session cookie is marked `Secure` with Docker (HTTPS). In the local setup without Docker it is not, since that runs over plain HTTP.
 - The HTTPS certificate is self-signed, so browsers show a warning that must be accepted once.
-- Login attempts are not rate limited yet.
 - Avatars are stored on the server's disk (`MEDIA_DIR`, the `media` volume with Docker). Animated GIFs keep only their first frame.
 - Uploads are not rate limited yet.
 - The game engine is not connected to the WebSocket layer yet, and the game has no interface yet.
@@ -698,4 +723,18 @@ Real-time messages (rooms and games) go through a WebSocket. Their format, every
 		- WebSocket protocol draft (docs/protocol.md)
 		- Public room list, room codes and links in the protocol
 		- French word list from Lexique 4
+07/12/2026:
+	zakburak:
+		- Docker setup: the whole project starts with one command (make up): PostgreSQL, backend, nginx
+		- HTTPS with nginx (self-signed certificate), HTTP redirected to HTTPS, /api and /ws forwarded to the backend
+		- Database schema (10 tables) and ER diagram in the README
+		- SQLAlchemy models and Alembic migrations, applied at start-up (make migrate, make revision)
+		- Backend foundation: app factory, one /api router, production settings check, health check, common error format
+		- Public hosting on https://transcendance.codeky.fr and https://api.transcendance.codeky.fr
+		- Automatic deployment of the production branch (GitHub Actions, isolated user, rootless Docker)
+		- Tests for the migrations, the schema rules, the health check and the error format
+		- WebSocket layer: /ws with cookie authentication and origin check, message format and limits,
+		  connection manager (one socket per user, groups, broadcast, presence hooks), system.ping, tests
+		- Logout closes the user's WebSocket (4401)
+		- Security: brute-force limits on login, registration and /ws (nginx, real client IP), Content Security Policy
 ```

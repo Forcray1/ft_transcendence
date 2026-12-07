@@ -57,8 +57,11 @@ services:
     environment:
       HTTPS_PORT: ${HTTPS_PORT:-8443}
       CERT_HOSTS: ${CERT_HOSTS:-localhost,127.0.0.1}
-      # Only this variable is replaced in the config template.
-      NGINX_ENVSUBST_FILTER: ^HTTPS_PORT$$
+      # Proxy whose X-Forwarded-For gives the real client IP (rate limits).
+      # Nobody by default; the server sets it (its Caddy is the only client).
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+      # Only these variables are replaced in the config template.
+      NGINX_ENVSUBST_FILTER: ^(HTTPS_PORT|TRUSTED_PROXIES)$$
     ports:
       # BIND_ADDRESS=127.0.0.1 on the server: only the host's reverse proxy
       # (Caddy, with the public domains) can reach it.
