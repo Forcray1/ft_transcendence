@@ -118,6 +118,49 @@ Without Docker:
 - Frontend (local): http://localhost:5173
 - Uploaded avatars are served by the backend under `/api/media/avatars/`
 
+### Deployment to the production server
+
+The `production` branch is deployed automatically to the team server (`zekypi`, a Raspberry Pi reachable through Tailscale) on every push to it:
+
+```bash
+git checkout production
+git merge main          # or any change to deploy
+git push                # starts the "Deploy to production" workflow
+```
+
+The progress and the result are in the repository's **Actions** tab. The workflow can also be started by hand from that tab (only for the `production` branch). The site is then at `https://<server>:8443` (from the tailnet or the local network).
+
+**How it works** (`.github/workflows/deploy.yml`, `deploy/`):
+1. The GitHub runner joins the tailnet with a short-lived, tagged Tailscale node (`tag:ci`).
+2. It sends a git bundle of the `production` branch over SSH to the `transcendence` user. The server never needs access to GitHub.
+3. On the server, the SSH key can only run `deploy/deploy.sh`, installed as `/usr/local/bin/ft-transcendence-deploy`. That script updates the clone in `/home/transcendence/Documents/ft_transcendence`, creates `.env` with fresh secrets the first time, then runs `docker compose up -d --build`. The database, avatars and certificate stay in their volumes.
+
+**Isolation:** the deployment can only reach this project.
+- The `transcendence` user has no password, no `sudo` and is not in the `docker` group. Its home folder is closed to other users.
+- Docker runs in **rootless** mode for this user only. The containers and the deployment have this user's rights and nothing more: no access to the other users' files, nor to the other applications of the server.
+- The SSH key is restricted in `authorized_keys`, a root-owned file that the user cannot change: `restrict` (no shell, terminal or forwarding), `command=` (only the deploy script), and `from=` (only from Tailscale addresses).
+
+**One-time setup** (already done for zekypi; for another server, adapt the names in `deploy/`):
+1. On the server, from a copy of the `deploy/` folder: `sudo bash server-setup.sh`. Read the script first. It installs the rootless Docker packages, creates the user, allows it in the SSH configuration (`AllowUsers`), creates the deploy key, and prints the values of the secrets. An optional argument, a git bundle of `production`, also runs the first deployment.
+2. Tailscale admin console:
+   - In **Access controls**, declare the tag and allow it to reach only SSH on the server:
+     ```json
+     "tagOwners": { "tag:ci": ["autogroup:admin"] },
+     "grants": [{ "src": ["tag:ci"], "dst": ["<server>"], "ip": ["tcp:22"] }]
+     ```
+     (if the policy already uses `acls` instead of `grants`, add the equivalent rule there).
+   - In **Settings → OAuth clients**, create a client with the `auth_keys` write scope and the tag `tag:ci`.
+3. GitHub repository (the owner or an admin): **Settings → Secrets and variables → Actions**, add `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` and `DEPLOY_SSH_KEY`. The setup script prints the last three. Then delete the key file it wrote on the server.
+
+**Useful commands on the server** (as an administrator):
+
+```bash
+sudo -iu transcendence                       # then:
+export XDG_RUNTIME_DIR=/run/user/$(id -u) DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
+cd ~/Documents/ft_transcendence && docker compose ps
+docker compose logs -f backend
+```
+
 ---
 
 ## Resources
