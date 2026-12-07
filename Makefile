@@ -4,6 +4,7 @@ SYS_PY    ?= python3
 PYTHON    := $(VENV)/bin/python
 PIP       := $(VENV)/bin/pip
 UVICORN   := $(VENV)/bin/uvicorn
+ALEMBIC   := $(VENV)/bin/alembic -c backend/alembic.ini
 HOST      ?= 127.0.0.1
 PORT      ?= 8000
 
@@ -20,7 +21,7 @@ endif
 
 .DEFAULT_GOAL := help
 .PHONY: help build run test tests-list freeze clean fclean re \
-        env up down down-volumes logs ps
+        env up down down-volumes logs ps migrate revision
 
 COMPOSE   ?= docker compose
 
@@ -36,7 +37,9 @@ help:
 	@echo ""
 	@echo "Local backend (without Docker):"
 	@echo "  make build            create the venv, install dependencies, create .env"
-	@echo "  make run              start the API with auto-reload (http://$(HOST):$(PORT))"
+	@echo "  make run              apply migrations, start the API with auto-reload (http://$(HOST):$(PORT))"
+	@echo "  make migrate          apply every database migration (alembic upgrade head)"
+	@echo "  make revision m=\"...\" generate a migration after changing a model"
 	@echo "  make test             run ALL tests"
 	@echo "  make test_<name>      run the tests whose name contains <name>"
 	@echo "                        e.g. make test_register_duplicate"
@@ -88,8 +91,18 @@ logs:
 ps:
 	$(COMPOSE) ps
 
-run: build
+run: build migrate
 	$(UVICORN) app.main:app --reload --host $(HOST) --port $(PORT)
+
+# ---------- Database migrations (Alembic) ----------
+migrate: build
+	$(ALEMBIC) upgrade head
+
+revision: build
+	@test -n "$(m)" || (echo 'usage: make revision m="what changed"' && exit 1)
+	$(ALEMBIC) upgrade head
+	$(ALEMBIC) revision --autogenerate -m "$(m)"
+	@echo "Read the generated file in backend/alembic/versions/ before committing it."
 
 test: build
 	$(PYTHON) -m pytest -q

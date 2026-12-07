@@ -77,7 +77,9 @@ Run these commands from the repository root.
 
 ```bash
 make build            # create the virtual environment, install dependencies, create .env
-make run              # start the API with auto-reload
+make run              # apply the database migrations, start the API with auto-reload
+make migrate          # apply the database migrations only
+make revision m="..." # generate a migration after changing a model
 make test             # run all backend tests
 make test_<name>      # run only the tests whose name contains <name>
 make tests-list       # list every test name
@@ -86,6 +88,8 @@ make clean            # remove caches and local databases
 make fclean           # clean + remove the virtual environment and .env
 make re               # fclean, then build
 ```
+
+A local database created before the migrations existed (`spike.db`) must be deleted once with `make clean`, so that `make migrate` can create it again.
 
 The frontend runs separately, with the backend started:
 
@@ -206,11 +210,128 @@ Without Docker:
 
 ## Database Schema
 
+The schema is defined by the SQLAlchemy models in `backend/app/models/` and created by the Alembic migrations in `backend/alembic/versions/`. PostgreSQL 16 runs it in Docker, and SQLite runs it locally and in the tests.
+
 ### Diagram
+
+```mermaid
+erDiagram
+    users ||--o{ friendships : "is in"
+    users ||--o{ blocks : "blocks / is blocked"
+    users ||--o{ channel_members : "is member"
+    channels ||--o{ channel_members : has
+    channels ||--o{ messages : contains
+    users |o--o{ messages : sends
+    users |o--o{ matches : wins
+    matches ||--|{ match_players : has
+    users |o--o{ match_players : "plays as"
+    users ||--o{ user_achievements : unlocks
+    achievements ||--o{ user_achievements : "unlocked by"
+
+    users {
+        int id PK
+        string email UK
+        string display_name UK
+        string password_hash
+        string avatar_path
+        string bio
+        int xp
+        timestamptz last_seen_at
+        timestamptz created_at
+    }
+    friendships {
+        int user_low_id PK,FK
+        int user_high_id PK,FK
+        int requester_id FK
+        string status "pending | accepted"
+        timestamptz created_at
+        timestamptz accepted_at
+    }
+    blocks {
+        int blocker_id PK,FK
+        int blocked_id PK,FK
+        timestamptz created_at
+    }
+    channels {
+        int id PK
+        string kind "global | room | dm"
+        string key UK
+        timestamptz created_at
+    }
+    channel_members {
+        int channel_id PK,FK
+        int user_id PK,FK
+        timestamptz joined_at
+        timestamptz last_read_at
+    }
+    messages {
+        int id PK
+        int channel_id FK
+        int sender_id FK
+        string kind "text | game_invite"
+        string content
+        string room_code
+        timestamptz created_at
+    }
+    matches {
+        int id PK
+        string room_code
+        json settings
+        timestamptz started_at
+        timestamptz ended_at
+        int winner_id FK
+    }
+    match_players {
+        int id PK
+        int match_id FK
+        int user_id FK
+        int rank
+        int words_found
+        int xp_gained
+    }
+    achievements {
+        int id PK
+        string code UK
+        string name
+        string description
+        int xp_reward
+    }
+    user_achievements {
+        int user_id PK,FK
+        int achievement_id PK,FK
+        timestamptz unlocked_at
+    }
+```
 
 ### Tables and relationships
 
-Currently implemented: **`users`**.
+| Table | Module | Content |
+|---|---|---|
+| `users` | #11, #10 | Accounts and profiles. `xp` is the total experience; the level is computed from it. `last_seen_at` is shown for offline users (the online status itself comes from the WebSocket presence). |
+| `friendships` | #11, #12 | Friend requests and friends. There is one row per pair of users, whatever the direction of the request. |
+| `blocks` | #13 | Users blocked by another user. |
+| `channels` | #12 | Chat channels. The unique `key` (`global`, `room:<code>` or `dm:<low id>:<high id>`) prevents duplicates. |
+| `channel_members` | #12 | The members of a DM channel, and when each member last read it (for unread counts). |
+| `messages` | #12, #13 | Stored messages. A `game_invite` message carries the code of the room to join. |
+| `matches` | #9 | One row per finished game, with the settings used and the winner. |
+| `match_players` | #9, #10 | One row per player of a match: final rank, accepted words and XP gained. |
+| `achievements` | #10 | The list of achievements. They are data, so new ones need no schema change. |
+| `user_achievements` | #10 | Which user unlocked which achievement, and when. |
+
+Design choices:
+- **Integrity is enforced by the database**, not only by the code: unique keys, foreign keys and `CHECK` constraints (for example, nobody can block themselves, two players of one match cannot share a rank, and an invitation must name a room).
+- **Friendships are stored once per pair.** The two ids are stored in order (`user_low_id < user_high_id`), so "A asks B" and "B asks A" fall on the same primary key and can never coexist. `requester_id` says who sent the request, and `Friendship.pair(a, b)` builds the key.
+- **Deleting an account** removes that user's own data (friendships, blocks, memberships, achievements) with `ON DELETE CASCADE`. It does not break other users' data: their matches and conversations stay, with the deleted user replaced by `NULL` (`ON DELETE SET NULL`).
+- **Enumerations** (`status`, `kind`) are stored as short strings with a `CHECK` constraint instead of native PostgreSQL enums. Adding a value later is a simple migration, and the schema stays compatible with SQLite.
+- **Constraint names follow a convention** (`pk_`, `fk_`, `uq_`, `ck_`, `ix_` prefixes, set in `app/core/db.py`), which Alembic needs in order to change or drop them later.
+- **Indexes** cover the frequent queries: a user's friends, blocks and memberships, a user's match history (`match_players.user_id`, `matches.ended_at`), a channel's history (`messages(channel_id, created_at)`) and the leaderboard.
+
+### Migrations
+
+- Docker applies the migrations automatically each time the backend container starts (`alembic upgrade head` in `backend/docker-entrypoint.sh`).
+- Locally, `make migrate` applies them, and `make run` does it before starting the API.
+- After changing a model, run `make revision m="what changed"`. It generates a new file in `backend/alembic/versions/`, which must be read, then committed with the model change.
+- The test `test_migrations_match_models` fails if the models and the migrations differ, so a forgotten migration is caught by `make test`.
 
 ### Key fields and data types
 
@@ -224,7 +345,41 @@ Currently implemented: **`users`**.
 | `password_hash` | string (255) | Argon2 hash, never the password |
 | `avatar_path` | string (255) | nullable (default avatar when empty), stores only the file name |
 | `bio` | string (280) | nullable |
+| `xp` | integer | default 0, never negative |
+| `last_seen_at` | timestamp with time zone | nullable |
 | `created_at` | timestamp with time zone | UTC, set automatically |
+
+**`friendships`**
+
+| Field | Type | Constraints |
+|---|---|---|
+| `user_low_id`, `user_high_id` | integer | primary key together, foreign keys to `users` (cascade), `user_low_id < user_high_id` |
+| `requester_id` | integer | foreign key to `users`, equal to one of the two ids |
+| `status` | string | `pending` or `accepted` |
+| `created_at`, `accepted_at` | timestamp with time zone | `accepted_at` is nullable |
+
+**`messages`**
+
+| Field | Type | Constraints |
+|---|---|---|
+| `id` | integer | primary key |
+| `channel_id` | integer | foreign key to `channels` (cascade) |
+| `sender_id` | integer | foreign key to `users`, nullable (set to `NULL` if the account is deleted) |
+| `kind` | string | `text` or `game_invite` |
+| `content` | string (500) | |
+| `room_code` | string (8) | required when `kind` is `game_invite` |
+| `created_at` | timestamp with time zone | indexed with `channel_id` |
+
+**`matches`** and **`match_players`**
+
+| Field | Type | Constraints |
+|---|---|---|
+| `matches.settings` | JSON | the room settings (lives, turn durations, difficulty) |
+| `matches.started_at`, `matches.ended_at` | timestamp with time zone | `ended_at >= started_at`, `ended_at` indexed |
+| `matches.winner_id` | integer | foreign key to `users`, nullable |
+| `match_players.rank` | integer | 1 = winner, unique within a match, at least 1 |
+| `match_players.user_id` | integer | foreign key to `users`, nullable, unique within a match, indexed |
+| `match_players.words_found`, `match_players.xp_gained` | integer | default 0, never negative |
 
 ---
 
@@ -262,7 +417,7 @@ Currently implemented: **`users`**.
 |---|---|---|---|---|
 | 1 | Real-time sockets | Major | 2 | |
 | 2 | Framework front + back | Major | 2 | |
-| 3 | ORM | Minor | 1 | |
+| 3 | ORM | Minor | 1 | zakburak |
 | 4 | Web-based game | Major | 2 | avauclai |
 | 5 | Multiplayer 3+ | Major | 2 | avauclai |
 | 6 | Remote players + reconnection | Major | 2 | avauclai |
@@ -283,6 +438,12 @@ Currently implemented: **`users`**.
 #### 2. Framework front + back
 
 #### 3. ORM
+
+**Why:** every feature stores data (users, friends, chat, matches, achievements). An ORM keeps the queries safe from SQL injection, lets the same code run on PostgreSQL and SQLite, and turns relations into attributes (`match.players`, `player.user`).
+
+**Implemented so far:** SQLAlchemy 2 models for the whole schema (10 tables, see Database Schema), with constraints, cascades and indexes. Alembic migrations are applied automatically when the backend container starts, and a test checks that they match the models. Further tests show the constraints at work and a query across relationships (a user's match history, with the winner and the players of each match).
+
+**Member:** zakburak
 
 #### 4. Web-based game
 
@@ -348,6 +509,9 @@ Currently implemented: **`users`**.
 - HTTPS: nginx reverse proxy with TLS 1.2/1.3, a self-signed certificate generated on the first start (names configurable with `CERT_HOSTS`), redirection from HTTP to HTTPS, and WebSocket forwarding on `/ws`.
 - Images: the backend runs as an unprivileged user; the frontend is built in a separate stage and served as static files by nginx.
 - `.env.example` with every variable, and `make env`, which generates the secrets.
+- Database schema and ER diagram: 10 tables covering users, friends, blocks, chat, matches and achievements, with constraints, cascades and indexes.
+- ORM: SQLAlchemy models for every table, shared helpers (UTC timestamps, string enums, constraint naming convention), and foreign keys enforced on SQLite too.
+- Alembic migrations: initial migration, applied automatically in Docker, plus `make migrate` and `make revision`. 10 tests for the migrations and the schema rules.
 
 ### avauclai
 
@@ -417,7 +581,6 @@ Real-time messages (rooms and games) go through a WebSocket. Their format, every
 - The session cookie is marked `Secure` with Docker (HTTPS). In the local setup without Docker it is not, since that runs over plain HTTP.
 - The HTTPS certificate is self-signed, so browsers show a warning that must be accepted once.
 - Login attempts are not rate limited yet.
-- The authentication backend currently creates its tables automatically with SQLAlchemy. Database migrations will replace this. Until then, adding a column (such as `bio`) to an existing local database requires deleting it (`make clean`).
 - Avatars are stored on the server's disk (`MEDIA_DIR`, the `media` volume with Docker). Animated GIFs keep only their first frame.
 - Uploads are not rate limited yet.
 - The game engine is not connected to the WebSocket layer yet, and the game has no interface yet.

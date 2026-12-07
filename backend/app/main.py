@@ -4,12 +4,10 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import auth, users
 from app.core import config
-from app.core.db import Base, engine
 from app.core.errors import register_error_handlers
-from app.models import user  # noqa: F401  (registers the model on Base)
 
-# Spike only. The real project uses Alembic migrations instead.
-Base.metadata.create_all(bind=engine)
+# The tables are created and updated by Alembic migrations (make migrate,
+# or automatically when the Docker container starts), not here.
 
 # StaticFiles refuses to start on a missing folder.
 config.AVATAR_DIR.mkdir(parents=True, exist_ok=True)

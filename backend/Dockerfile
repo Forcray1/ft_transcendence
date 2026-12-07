@@ -25,6 +25,5 @@ USER app
 
 EXPOSE 8000
 
-# --proxy-headers: trust X-Forwarded-* from nginx (client IP, https scheme).
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", \
-     "--proxy-headers", "--forwarded-allow-ips", "*"]
+# Applies the database migrations, then starts uvicorn.
+ENTRYPOINT ["./docker-entrypoint.sh"]
