@@ -81,9 +81,9 @@ Order:
 		- Define the game message protocol with C (state updates, word submission, turn change)
 
 	C:
-		- Frontend shell: routing, layout, CSS framework, responsive base, footer with Privacy/ToS links
-		- #2 frontend framework setup
-		- Lobby and game UI built with fake data
+		- Frontend shell: routing, layout, CSS framework, responsive base, footer with Privacy/ToS links V (ToS link when the page exists)
+		- #2 frontend framework setup V
+		- Lobby and game UI built with fake data V
 		- #4 wire the UI to real sockets with B (day 4-5)
 
 	D:
