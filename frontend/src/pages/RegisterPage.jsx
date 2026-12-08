@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { profilePath } from "../api/users";
+import * as ui from "../lib/ui";
 
 export default function RegisterPage() {
   const { user } = useAuth();
@@ -12,20 +12,20 @@ export default function RegisterPage() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  // Already logged in: go to the profile.
-  if (user) return <Navigate to={profilePath(user.display_name)} replace />;
+  // Already logged in: go to the lobby.
+  if (user) return <Navigate to="/" replace />;
 
   async function onSubmit(event) {
     event.preventDefault();
     setError(null);
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match");
+      setError("Les mots de passe ne correspondent pas");
       return;
     }
 
     if (password.length < 8) {
-      setError("Password must be at least 8 characters");
+      setError("Le mot de passe doit faire au moins 8 caractères");
       return;
     }
 
@@ -36,16 +36,16 @@ export default function RegisterPage() {
       // After successful registration, redirect to login
       window.location.href = "/login";
     } catch (e) {
-      setError(e.message || "Registration failed");
+      setError(e.message || "L'inscription a échoué");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form onSubmit={onSubmit}>
-      <h1>Create Account</h1>
-      <div className="field">
+    <form onSubmit={onSubmit} className={`${ui.panel} ${ui.form} mx-auto max-w-md`}>
+      <h1 className={ui.h1}>Créer un compte</h1>
+      <div className={ui.field}>
         <label htmlFor="email">Email</label>
         <input
           id="email"
@@ -53,47 +53,62 @@ export default function RegisterPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
+          className={ui.input}
         />
       </div>
-      <div className="field">
-        <label htmlFor="displayName">Display Name</label>
+      <div className={ui.field}>
+        <label htmlFor="displayName">Pseudo</label>
         <input
           id="displayName"
           type="text"
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           required
+          className={ui.input}
         />
       </div>
-      <div className="field">
-        <label htmlFor="password">Password</label>
+      <div className={ui.field}>
+        <label htmlFor="password">Mot de passe</label>
         <input
           id="password"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
+          className={ui.input}
         />
       </div>
-      <div className="field">
-        <label htmlFor="confirmPassword">Confirm Password</label>
+      <div className={ui.field}>
+        <label htmlFor="confirmPassword">Confirme le mot de passe</label>
         <input
           id="confirmPassword"
           type="password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           required
+          className={ui.input}
         />
       </div>
-		<p className="muted">
-        By creating an account, you agree to our <Link to="/privacy">Privacy Policy</Link>.
+      <p className={ui.muted}>
+        En créant un compte, tu acceptes notre{" "}
+        <Link to="/privacy" className={ui.link}>
+          politique de confidentialité
+        </Link>
+        .
       </p>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>
-        {busy ? "Creating Account..." : "Sign Up"}
+      {error && (
+        <p role="alert" className={ui.errorText}>
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={busy} className={`self-start ${ui.button}`}>
+        {busy ? "Création..." : "Créer mon compte"}
       </button>
       <p>
-        Already have an account? <Link to="/login">Log in</Link>
+        Déjà un compte ?{" "}
+        <Link to="/login" className={ui.link}>
+          Se connecter
+        </Link>
       </p>
     </form>
   );

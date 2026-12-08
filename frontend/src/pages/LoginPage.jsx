@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { profilePath } from "../api/users";
+import * as ui from "../lib/ui";
 
 export default function LoginPage() {
   const { user, login } = useAuth();
@@ -10,8 +10,8 @@ export default function LoginPage() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  // Already logged in (or just logged in): go to the profile.
-  if (user) return <Navigate to={profilePath(user.display_name)} replace />;
+  // Already logged in (or just logged in): go to the lobby.
+  if (user) return <Navigate to="/" replace />;
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -27,9 +27,9 @@ export default function LoginPage() {
   }
 
   return (
-    <form onSubmit={onSubmit}>
-      <h1>Log in</h1>
-      <div className="field">
+    <form onSubmit={onSubmit} className={`${ui.panel} ${ui.form} mx-auto max-w-md`}>
+      <h1 className={ui.h1}>Connexion</h1>
+      <div className={ui.field}>
         <label htmlFor="email">Email</label>
         <input
           id="email"
@@ -37,24 +37,33 @@ export default function LoginPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
+          className={ui.input}
         />
       </div>
-      <div className="field">
-        <label htmlFor="password">Password</label>
+      <div className={ui.field}>
+        <label htmlFor="password">Mot de passe</label>
         <input
           id="password"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
+          className={ui.input}
         />
       </div>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>
-        {busy ? "Logging in..." : "Log in"}
+      {error && (
+        <p role="alert" className={ui.errorText}>
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={busy} className={`self-start ${ui.button}`}>
+        {busy ? "Connexion..." : "Se connecter"}
       </button>
       <p>
-        Don't have an account? <Link to="/register">Sign up</Link>
+        Pas encore de compte ?{" "}
+        <Link to="/register" className={ui.link}>
+          Créer un compte
+        </Link>
       </p>
     </form>
   );

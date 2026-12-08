@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { getUser, profilePath } from "../api/users";
 import ProfileCard from "../components/ProfileCard";
 import { useAuth } from "../context/AuthContext";
+import * as ui from "../lib/ui";
 
 export default function ProfilePage() {
   const { name } = useParams(); // "alice" from /profile/alice
@@ -38,9 +39,13 @@ export default function ProfilePage() {
     };
   }, [name, isMe]);
 
-  if (loading) return <p>Loading...</p>;
+  if (loading) return <p className={ui.muted}>Chargement...</p>;
   if (error) {
-    return <p role="alert">{error.status === 404 ? "User not found." : error.message}</p>;
+    return (
+      <p role="alert" className={ui.errorText}>
+        {error.status === 404 ? "Utilisateur introuvable." : error.message}
+      </p>
+    );
   }
 
   const profile = isMe ? user : fetched;
@@ -52,7 +57,11 @@ export default function ProfilePage() {
 
   return (
     <ProfileCard profile={profile}>
-      {isMe && <Link to="/settings/profile">Edit profile</Link>}
+      {isMe && (
+        <Link to="/settings/profile" className={ui.link}>
+          Modifier le profil
+        </Link>
+      )}
     </ProfileCard>
   );
 }
