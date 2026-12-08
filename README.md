@@ -190,12 +190,19 @@ docker compose logs -f backend
 - MDN, FormData: https://developer.mozilla.org/en-US/docs/Web/API/FormData
 - React documentation: https://react.dev
 - React Router documentation: https://reactrouter.com
+- Tailwind CSS 4 documentation (theme variables, Vite plugin): https://tailwindcss.com/docs
+- Fontsource, self-hosted fonts: https://fontsource.org/docs/getting-started/install
+- MDN, Content Security Policy `font-src`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/font-src
 
 ### Use of AI
 
 #### mlorenzo:
 
 - AI was used to fill the readme, correct typo, helped with the search of ressources and has a teaching tool. It has also been used to correct bugs but all code corrected by AI has been understood and verified.
+
+#### elsahin:
+
+- AI (Claude Code) was used as an assistant on the frontend: to speed up the Tailwind setup, to generate design proposals that the team chose from, to help write the lobby and game screens, and to check the pages in a browser. I decided what to build, how it should look and feel, and in which language, and I read, tested and adapted the code before committing it.
 
 ---
 
@@ -229,7 +236,8 @@ docker compose logs -f backend
 
 - **React 18** with **React Router 6** for the pages and client-side routing
 - **Vite 5** as the development server and build tool
-- Plain CSS for the moment (`styles.css`)
+- **Tailwind CSS 4** (Vite plugin) for the styles, with the design system's colors and fonts declared once as theme variables in `src/styles.css`
+- **Bungee** and **Rubik** fonts, self-hosted with **Fontsource** (the Content Security Policy only allows fonts served by the site itself)
 - The native `fetch` API for calls to the backend
 
 ### Backend
@@ -262,6 +270,7 @@ docker compose logs -f backend
 - **Session in an HttpOnly cookie:** JavaScript can't read the cookie, which protects the session from script injection. The browser also sends the same cookie on the WebSocket handshake, so one mechanism can authenticate both the REST API and the real-time connection.
 - **Avatars re-encoded on the server:** an uploaded file is never trusted (name, declared type or content). It is opened with Pillow, checked, cropped to a square and saved as a new 256 × 256 PNG under a random name, so hidden data in the original file is discarded and path traversal is impossible. The database only stores the file name, and the URL is built by the backend.
 - **React and Vite:** component-based pages with a shared authentication context, so one update (for example a new avatar) refreshes every part of the interface.
+- **Tailwind CSS and one design system:** the colors, fonts and animations are defined once (`src/styles.css`), and the elements used everywhere (buttons, inputs, cards, links) have one shared class list each (`src/lib/ui.js`). Every page looks the same without a large stylesheet, and the whole look can be changed in one place. The interface has a single dark theme ("Arcade cabinet": violet on deep ink, one yellow accent for danger), with flat colors and hard shadows.
 - **Validation and database constraints:** inputs are validated by Pydantic, and uniqueness is enforced by the database, so two simultaneous sign-ups can never create the same account.
 
 ---
@@ -476,6 +485,12 @@ Design choices:
 | Health check | `GET /api/health` checks that the API and the database answer. Docker uses it to start nginx only once the backend is ready. | zakburak |
 | Safe production settings | In production, the backend refuses to start with a weak secret, non-`Secure` cookies or SQLite, and CORS is closed. | zakburak |
 | Unexpected errors | A bug returns the common JSON error format (`internal_error`) without any internal detail, and its traceback goes to the server log. Unknown routes and wrong methods also answer in the common format (`not_found`, `method_not_allowed`). | zakburak |
+| Design system | One dark "Arcade cabinet" theme for the whole interface: color, font and animation tokens in Tailwind, shared styles for buttons, inputs, cards and links, self-hosted fonts. Every existing page (login, registration, profile, edit profile, Privacy Policy) was moved to it. | elsahin |
+| Responsive layout and navigation | Navigation bar with the logo, Play and Settings links, the current user and logout; a footer stuck to the bottom; every page usable on a phone. | elsahin |
+| Lobby | Home page after login: create a room, join one with its 6-character code (checked in the browser), and the list of public rooms with their status (open, in game, full), players, host, lives, difficulty and spectators. Uses fake data shaped exactly like `lobby.rooms` until it is connected. | elsahin |
+| Game screen | Players seated around the syllable, with their lives, the current player highlighted, what they type shown live, eliminated and offline players marked; a burning fuse without countdown (the turn duration is hidden); the word input, the players' scores, the last moves and an invite link. Uses fake data shaped exactly like `room.state` until it is connected. | elsahin |
+| French interface | Every page is in French, including the Privacy Policy. API errors (in English) are shown in French from their error code, and an unreachable server gives a clear message. | elsahin |
+| No console errors | Every page was checked in a browser with no error or warning in the console. | elsahin |
 
 ---
 
@@ -538,7 +553,15 @@ Design choices:
 
 **Still to do for this module (backend):** the WebSocket entry point (`/ws`), with module #1.
 
-**Member:** zakburak (backend)
+**Implemented so far (frontend):**
+- React 18 with React Router: public pages (login, registration, Privacy Policy) and pages protected by `ProtectedRoute` (lobby, room, profile, settings), declared in `src/App.jsx`.
+- `src/pages/` for the pages, `src/components/` for reusable parts (`game/` for the game screen), `src/api/` for the calls to the backend, `src/context/` for the logged-in user, `src/lib/` for shared helpers.
+- Tailwind CSS 4 through its Vite plugin. The design system lives in `src/styles.css` (`@theme`: colors, fonts, animations) and `src/lib/ui.js` (shared class lists). Default Tailwind colors are not used, so every page follows the theme.
+- Fonts bundled with the app (`@fontsource`), Latin subset only, which covers French accents.
+
+**Still to do for this module (frontend):** a WebSocket client shared by the pages (connection, reconnection, sending and receiving `{type, payload, id}` messages).
+
+**Members:** zakburak (backend), elsahin (frontend)
 
 #### 3. ORM
 
@@ -554,7 +577,9 @@ Design choices:
 
 **Implemented so far:** the game engine (`backend/app/game/`), written as plain Python with no network, database or clock access. The server is authoritative: clients only send intentions (submit a word, leave), and the engine decides and returns the events to broadcast, in the `{type, payload}` format of the WebSocket protocol. The current time is passed in by the caller, which makes the engine deterministic and easy to test. It covers word validation (syllable, dictionary, words already played), turn order, the hidden turn timer, lives, elimination, the winner and the final ranking. Words are checked against a list of 159,916 French word forms built from Lexique 4, and every syllable that can be drawn appears in at least 50 words, so there is always an answer. The behavior is covered by 77 automated tests (25 for words and syllables, 31 for the game rules, 21 on the real word list). The message format between the server and the browsers is documented in `docs/protocol.md`.
 
-**Still to do for this module:** connect the engine to the WebSocket layer, and the game interface (with elsahin).
+The game interface exists with fake data (elsahin, see the Features List): the lobby (`src/pages/LobbyPage.jsx`) and the game screen (`src/pages/RoomPage.jsx`). Their fake data (`src/lib/fakeData.js`) has exactly the shape of the protocol messages, and each page lists in a `TODO (sockets)` comment the messages it must send and receive.
+
+**Still to do for this module:** connect the engine to the WebSocket layer, then connect the interface to it (avauclai and elsahin).
 
 **Member:** avauclai
 
@@ -632,6 +657,20 @@ Design choices:
 
 ### elsahin
 
+- Tailwind CSS 4 setup and migration of every existing page and component from plain CSS.
+- Design system "Arcade cabinet": three visual directions proposed to the team, then the chosen one built as Tailwind theme tokens (`src/styles.css`) and shared styles (`src/lib/ui.js`), with self-hosted fonts that respect the Content Security Policy.
+- App shell: routes for the lobby and the rooms, wider layout, navigation bar with the logo and the main links, footer at the bottom, responsive pages.
+- Lobby page: create a room, join with a code (format checked like the server), public room list.
+- Game screen: players around the syllable (`components/game/PlayerSeat.jsx`), burning fuse without countdown (`components/game/Bomb.jsx`), live typing, word input, scores, last moves, invite link.
+- Fake data with the exact shape of the protocol messages (`src/lib/fakeData.js`), so wiring the WebSocket only changes where the data comes from.
+- French interface: every page translated, API error codes shown as French messages, clear message when the server cannot be reached.
+- Console cleaned: no error or warning on any page (React Router v7 flags enabled).
+
+**Challenges and how they were solved:**
+- *Fonts and the Content Security Policy:* nginx only allows fonts served by the site (`font-src 'self'`), so Google Fonts could not be used. Solved by bundling the fonts with Fontsource, Latin subset only to keep the build small.
+- *No countdown in the game:* the protocol hides the turn duration, so the design's countdown ring could not show a time. Solved with a looping fuse animation around the syllable.
+- *Wrong package:* `npm install tailwind` installs an unrelated package; Tailwind CSS is `tailwindcss` with `@tailwindcss/vite`.
+
 ### mlorenzo
 
 - Authentication backend: registration, login, logout and current-user endpoints.
@@ -689,7 +728,8 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 - The HTTPS certificate is self-signed, so browsers show a warning that must be accepted once.
 - Avatars are stored on the server's disk (`MEDIA_DIR`, the `media` volume with Docker). Animated GIFs keep only their first frame.
 - Uploads are not rate limited yet.
-- The game engine is not connected to the WebSocket layer yet, and the game has no interface yet.
+- The game engine is not connected to the WebSocket layer yet. The lobby and game screens exist but show fake data (`src/lib/fakeData.js`): creating or joining a room only opens the game screen, and the words played are checked in the browser, not by the server.
+- The Terms of Service page does not exist yet, so the footer only links to the Privacy Policy.
 - In development without Docker, the frontend calls the backend directly (`http://localhost:8000`, with CORS enabled for the local frontend). With Docker, nginx serves the frontend and the API on a single origin.
 
 ### Privacy Policy and Terms of Service
@@ -742,4 +782,14 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 		- Security: brute-force limits on login, registration and /ws (nginx, real client IP), Content Security Policy
 		- Profiles addressed by display name (/profile/<name>) instead of the sequential id; names unique whatever the case (migration 0002)
 		- Random UUID primary keys in every table instead of sequential integers, existing accounts kept (migration 0003)
+08/12/2026:
+	elsahin:
+		- Tailwind CSS 4 setup, every existing page and component moved from plain CSS to Tailwind
+		- Design system: three directions proposed, "Arcade cabinet" chosen by the team (dark theme, violet, Bungee and Rubik fonts)
+		- Theme tokens in src/styles.css, shared styles in src/lib/ui.js, self-hosted fonts (Fontsource)
+		- App shell: lobby and room routes, navigation bar with logo, responsive layout
+		- Lobby page (create, join with a code, public rooms) with fake data shaped like lobby.rooms
+		- Game screen (players around the syllable, fuse animation, live typing, scores, last moves) with fake data shaped like room.state
+		- Interface translated to French, including the Privacy Policy; API errors shown in French
+		- No error or warning in the browser console on any page
 ```
