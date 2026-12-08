@@ -1,105 +1,64 @@
-body {
-  font-family: system-ui, sans-serif;
-  margin: 0;
-  color: #111827;
-  background: #f9fafb;
+@import "tailwindcss";
+
+/* Design system: "Arcade cabinet". One dark theme, violet on deep ink, one hot
+   yellow (fuse) for danger and time pressure. No gradients, no blur: flat
+   colors and hard shadows. Colors and fonts are only defined here, use them
+   through the Tailwind classes they create (bg-ink, text-lilac, font-display...). */
+@theme {
+  /* Rubik for everything you read, Bungee for the syllable, titles and scores.
+     The fonts are bundled with the app (see main.jsx): the Content Security
+     Policy only allows fonts served by our own server. */
+  --font-sans: "Rubik", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bungee", ui-sans-serif, system-ui, sans-serif;
+
+  /* Surfaces, from the deepest to the highest */
+  --color-ink-deep: #0a0613; /* inputs, pressed areas, shadow under secondary buttons */
+  --color-ink: #120a1f; /* page background */
+  --color-panel: #1e1233; /* cards, navbar, game board */
+  --color-raised: #2a1a47; /* chips, avatars placeholders, hovered rows */
+  --color-line: #34225a; /* borders and separators */
+
+  /* Text */
+  --color-fg: #f3eeff; /* main text */
+  --color-muted: #a898c8; /* secondary text, labels */
+
+  /* Accents */
+  --color-primary: #8f5bff; /* main actions, active player */
+  --color-primary-deep: #5a2fd1; /* hard shadow under primary buttons */
+  --color-lilac: #c4a8ff; /* links, syllable, highlights */
+  --color-fuse: #ffd23f; /* timer, danger, "your turn" */
+
+  /* Feedback */
+  --color-heart: #ff5c8a; /* lives */
+  --color-danger: #ff6b81; /* error messages, invalid fields */
+  --color-success: #5ee3a1; /* success messages, valid word */
+
+  /* Burning fuse around the syllable. It loops: the turn duration is hidden
+     (protocol section 4), so the UI never shows a countdown. */
+  --animate-fuse-spin: fuse-spin 1.4s linear infinite;
+  --animate-fuse-glow: fuse-glow 0.7s ease-in-out infinite alternate;
+
+  @keyframes fuse-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes fuse-glow {
+    from {
+      opacity: 0.55;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 }
 
-.container {
-  max-width: 640px;
-  margin: 2rem auto;
-  padding: 0 1rem;
-}
+@layer base {
+  body {
+    @apply bg-ink font-sans text-fg antialiased;
+  }
 
-.navbar {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.5rem 1rem;
-  background: #ffffff;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.navbar-user {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-right: auto;
-  text-decoration: none;
-  color: inherit;
-}
-
-.profile-card {
-  text-align: center;
-}
-
-.bio {
-  white-space: pre-wrap; /* keep the line breaks of the bio */
-}
-
-.muted {
-  color: #6b7280;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin-bottom: 1rem;
-}
-
-.avatar-uploader {
-  margin-bottom: 2rem;
-}
-
-.actions {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-[role="alert"] {
-  color: #b91c1c;
-}
-
-[role="status"] {
-  color: #047857;
-}
-
-/* --- Footer and legal pages --- */
-.footer {
-  display: flex;
-  justify-content: center;
-  gap: 1.5rem;
-  padding: 1rem;
-  margin-top: 2rem;
-  border-top: 1px solid #e5e7eb;
-  color: #6b7280;
-}
-
-.legal h2 {
-  margin-top: 2rem;
-  font-size: 1.15rem;
-}
-
-.table-scroll {
-  overflow-x: auto;
-}
-
-.legal table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.legal th,
-.legal td {
-  padding: 0.5rem;
-  border: 1px solid #e5e7eb;
-  text-align: left;
-  vertical-align: top;
-}
-
-.legal th {
-  background: #f3f4f6;
+  ::selection {
+    @apply bg-primary text-white;
+  }
 }

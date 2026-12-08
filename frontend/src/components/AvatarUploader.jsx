@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { removeAvatar, uploadAvatar } from "../api/users";
 import { useAuth } from "../context/AuthContext";
+import * as ui from "../lib/ui";
 import { validateAvatarFile } from "../lib/validation";
 import Avatar from "./Avatar";
 
@@ -63,7 +64,7 @@ export default function AvatarUploader() {
   }
 
   return (
-    <div className="avatar-uploader">
+    <div className="mb-8 flex flex-col items-start gap-5">
       <Avatar src={previewUrl || user.avatar_url} name={user.display_name} size={128} />
 
       <input
@@ -74,19 +75,28 @@ export default function AvatarUploader() {
         hidden
       />
 
-      <div className="actions">
-        <button type="button" onClick={() => inputRef.current.click()} disabled={busy}>
-          Choose an image
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => inputRef.current.click()}
+          disabled={busy}
+          className={ui.buttonSecondary}
+        >
+          Choisir une image
         </button>
-        <button type="button" onClick={onUpload} disabled={!file || busy}>
-          {busy ? "Uploading..." : "Upload"}
+        <button type="button" onClick={onUpload} disabled={!file || busy} className={ui.button}>
+          {busy ? "Envoi..." : "Envoyer"}
         </button>
-        <button type="button" onClick={onRemove} disabled={busy}>
-          Remove
+        <button type="button" onClick={onRemove} disabled={busy} className={ui.buttonSecondary}>
+          Supprimer
         </button>
       </div>
 
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className={ui.errorText}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }

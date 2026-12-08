@@ -1,259 +1,279 @@
 import { Link } from "react-router-dom";
+import * as ui from "../lib/ui";
 
 // Privacy Policy. This page is public: it must open without being logged in.
 //
 // Replace the five bracketed placeholder values below before publishing.
-const CONTACT_EMAIL = "[TO FILL: contact email]";
-const LAST_UPDATED = "[TO FILL: date]";
-const HOSTING = "[TO FILL: where the website is hosted, for example on a server operated by the team]";
-const LOG_RETENTION = "[TO FILL: for example 30 days]";
-const END_OF_PROJECT = "[TO FILL: for example all data is deleted and the website is shut down]";
+const CONTACT_EMAIL = "[À COMPLÉTER : email de contact]";
+const LAST_UPDATED = "[À COMPLÉTER : date]";
+const HOSTING = "[À COMPLÉTER : où le site est hébergé, par exemple sur un serveur géré par l'équipe]";
+const LOG_RETENTION = "[À COMPLÉTER : par exemple 30 jours]";
+const END_OF_PROJECT = "[À COMPLÉTER : par exemple toutes les données sont supprimées et le site est fermé]";
+
+// Long text page: the [&_x] classes style every x element inside the article,
+// so the text below stays plain HTML.
+const LEGAL_TEXT = [
+  "mx-auto max-w-3xl leading-relaxed",
+  "[&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-lilac",
+  "[&_p]:my-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_li]:marker:text-primary",
+  "[&_a]:text-lilac [&_a]:underline [&_a]:underline-offset-4 [&_a:hover]:text-fg",
+  "[&_code]:rounded [&_code]:bg-raised [&_code]:px-1.5 [&_code]:font-mono [&_code]:text-sm",
+  "[&_table]:w-full [&_table]:border-collapse [&_table]:text-sm",
+  "[&_th]:border-2 [&_th]:border-line [&_th]:bg-panel [&_th]:p-3 [&_th]:text-left [&_th]:align-top",
+  "[&_td]:border-2 [&_td]:border-line [&_td]:p-3 [&_td]:text-left [&_td]:align-top",
+].join(" ");
 
 export default function PrivacyPage() {
   return (
-    <article className="legal">
-      <h1>Privacy Policy</h1>
-      <p className="muted">Last updated: {LAST_UPDATED}</p>
+    <article className={LEGAL_TEXT}>
+      <h1 className={ui.h1}>Politique de confidentialité</h1>
+      <p className={ui.muted}>Dernière mise à jour : {LAST_UPDATED}</p>
 
-      <h2>1. Who we are</h2>
+      <h2>1. Qui sommes-nous</h2>
       <p>
-        This website is a student project created as part of the 42 curriculum by zakburak,
-        avauclai, elsahin and mlorenzo. It is an educational project, not a commercial service.
-        The four team members are responsible for the personal data processed on this website
-        (the "data controller").
+        Ce site est un projet étudiant réalisé dans le cadre du cursus 42 par zakburak, avauclai,
+        elsahin et mlorenzo. C'est un projet pédagogique, pas un service commercial. Les quatre
+        membres de l'équipe sont responsables des données personnelles traitées sur ce site (le
+        « responsable du traitement »).
       </p>
       <p>
-        You can contact us about anything related to your data at{" "}
+        Pour toute question sur vos données, vous pouvez nous écrire à{" "}
         <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
       </p>
 
-      <h2>2. What data we collect</h2>
-      <p>We only collect what the website needs to work.</p>
-      <div className="table-scroll">
+      <h2>2. Les données que nous collectons</h2>
+      <p>Nous ne collectons que ce dont le site a besoin pour fonctionner.</p>
+      <div className="overflow-x-auto">
         <table>
           <thead>
             <tr>
-              <th>Data</th>
-              <th>When it is collected</th>
-              <th>Why</th>
+              <th>Donnée</th>
+              <th>Quand elle est collectée</th>
+              <th>Pourquoi</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>Email address</td>
-              <td>When you create an account</td>
-              <td>To identify your account and let you log in</td>
+              <td>Adresse email</td>
+              <td>À la création du compte</td>
+              <td>Pour identifier votre compte et vous permettre de vous connecter</td>
             </tr>
             <tr>
-              <td>Display name</td>
-              <td>When you create an account, and when you edit your profile</td>
-              <td>To show who you are to other users</td>
+              <td>Pseudo</td>
+              <td>À la création du compte, et quand vous modifiez votre profil</td>
+              <td>Pour montrer qui vous êtes aux autres utilisateurs</td>
             </tr>
             <tr>
-              <td>Password</td>
-              <td>When you create an account</td>
+              <td>Mot de passe</td>
+              <td>À la création du compte</td>
               <td>
-                To let you log in. We never store the password itself: only a one-way hash
-                (Argon2) from which it cannot be recovered
+                Pour vous permettre de vous connecter. Nous ne stockons jamais le mot de passe
+                lui-même, seulement une empreinte à sens unique (Argon2) qui ne permet pas de le
+                retrouver
               </td>
             </tr>
             <tr>
-              <td>Account creation date</td>
-              <td>Automatically</td>
-              <td>To display "member since" on your profile</td>
+              <td>Date de création du compte</td>
+              <td>Automatiquement</td>
+              <td>Pour afficher « membre depuis » sur votre profil</td>
             </tr>
             <tr>
-              <td>Bio and avatar image (optional)</td>
-              <td>When you edit your profile</td>
+              <td>Bio et image d'avatar (facultatives)</td>
+              <td>Quand vous modifiez votre profil</td>
               <td>
-                To personalise your profile. An uploaded image is re-encoded and resized to
-                256 × 256 pixels, and the original file is not kept
+                Pour personnaliser votre profil. Une image envoyée est réencodée et redimensionnée
+                en 256 × 256 pixels, et le fichier d'origine n'est pas conservé
               </td>
             </tr>
             <tr>
-              <td>Technical logs: IP address, date and time, requested page, result</td>
-              <td>Automatically, on every request</td>
-              <td>For security, abuse prevention and fixing errors</td>
+              <td>Journaux techniques : adresse IP, date et heure, page demandée, résultat</td>
+              <td>Automatiquement, à chaque requête</td>
+              <td>Pour la sécurité, la prévention des abus et la correction des erreurs</td>
             </tr>
           </tbody>
         </table>
       </div>
       <p>
-        We do not collect payment information, your precise location, your contacts, or any
-        sensitive category of data. We do not use advertising or analytics trackers.
+        Nous ne collectons ni informations de paiement, ni localisation précise, ni contacts, ni
+        aucune donnée sensible. Nous n'utilisons aucun traceur publicitaire ou de mesure
+        d'audience.
       </p>
 
-      <h2>3. Who can see your data</h2>
-      <div className="table-scroll">
+      <h2>3. Qui peut voir vos données</h2>
+      <div className="overflow-x-auto">
         <table>
           <thead>
             <tr>
-              <th>Data</th>
-              <th>Visible to</th>
+              <th>Donnée</th>
+              <th>Visible par</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>Email address</td>
-              <td>Only you</td>
+              <td>Adresse email</td>
+              <td>Vous uniquement</td>
             </tr>
             <tr>
-              <td>Password</td>
-              <td>Nobody, including us (only an irreversible hash is stored)</td>
+              <td>Mot de passe</td>
+              <td>Personne, nous compris (seule une empreinte irréversible est stockée)</td>
             </tr>
             <tr>
-              <td>Display name, bio, "member since"</td>
-              <td>Other logged-in users, on your profile page</td>
+              <td>Pseudo, bio, « membre depuis »</td>
+              <td>Les autres utilisateurs connectés, sur votre page de profil</td>
             </tr>
             <tr>
-              <td>Avatar image</td>
+              <td>Image d'avatar</td>
               <td>
-                Other logged-in users, on your profile page. The image file itself has a long
-                random address, and anyone who knows that exact address can open it
+                Les autres utilisateurs connectés, sur votre page de profil. Le fichier image a une
+                longue adresse aléatoire, et toute personne qui connaît cette adresse exacte peut
+                l'ouvrir
               </td>
             </tr>
             <tr>
-              <td>Technical logs</td>
-              <td>The team members who run the server</td>
+              <td>Journaux techniques</td>
+              <td>Les membres de l'équipe qui gèrent le serveur</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p>Profiles can only be browsed by users who have an account and are logged in.</p>
+      <p>Les profils ne sont consultables que par les utilisateurs qui ont un compte et sont connectés.</p>
 
-      <h2>4. Why we use your data, and on what legal basis</h2>
-      <div className="table-scroll">
+      <h2>4. Pourquoi nous utilisons vos données, et sur quelle base légale</h2>
+      <div className="overflow-x-auto">
         <table>
           <thead>
             <tr>
-              <th>Purpose</th>
-              <th>Legal basis (GDPR)</th>
+              <th>Finalité</th>
+              <th>Base légale (RGPD)</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>Creating and managing your account, letting you log in, and showing your profile</td>
-              <td>Performance of the service you asked for (Article 6(1)(b))</td>
+              <td>Créer et gérer votre compte, vous permettre de vous connecter et afficher votre profil</td>
+              <td>Exécution du service que vous avez demandé (article 6, paragraphe 1, point b)</td>
             </tr>
             <tr>
               <td>
-                Keeping the website secure, preventing abuse and fixing technical problems
-                (logs)
+                Assurer la sécurité du site, prévenir les abus et corriger les problèmes techniques
+                (journaux)
               </td>
-              <td>Our legitimate interest in running a safe service (Article 6(1)(f))</td>
+              <td>Notre intérêt légitime à faire fonctionner un service sûr (article 6, paragraphe 1, point f)</td>
             </tr>
           </tbody>
         </table>
       </div>
       <p>
-        We do not use your data for advertising, profiling for marketing, or automated
-        decisions that have legal effects on you.
+        Nous n'utilisons pas vos données pour de la publicité, du profilage marketing ou des
+        décisions automatisées produisant des effets juridiques à votre égard.
       </p>
 
       <h2>5. Cookies</h2>
       <p>
-        The website uses <strong>one cookie</strong>, named <code>session</code>. It keeps you
-        logged in.
+        Le site utilise <strong>un seul cookie</strong>, nommé <code>session</code>. Il vous garde
+        connecté.
       </p>
       <ul>
         <li>
-          It is strictly necessary for the website to work, so it does not require a consent
-          banner.
+          Il est strictement nécessaire au fonctionnement du site, il ne nécessite donc pas de
+          bandeau de consentement.
         </li>
         <li>
-          It is protected: <code>HttpOnly</code> (scripts cannot read it), <code>Secure</code>{" "}
-          (sent only over HTTPS) and <code>SameSite=Lax</code>.
+          Il est protégé : <code>HttpOnly</code> (les scripts ne peuvent pas le lire),{" "}
+          <code>Secure</code> (envoyé uniquement en HTTPS) et <code>SameSite=Lax</code>.
         </li>
-        <li>It expires after 7 days, or when you log out.</li>
+        <li>Il expire après 7 jours, ou quand vous vous déconnectez.</li>
       </ul>
-      <p>We do not use advertising, analytics or third-party cookies.</p>
+      <p>Nous n'utilisons aucun cookie publicitaire, de mesure d'audience ou tiers.</p>
 
-      <h2>6. How long we keep your data</h2>
-      <div className="table-scroll">
+      <h2>6. Combien de temps nous gardons vos données</h2>
+      <div className="overflow-x-auto">
         <table>
           <thead>
             <tr>
-              <th>Data</th>
-              <th>Retention</th>
+              <th>Donnée</th>
+              <th>Durée de conservation</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>Account and profile (email, display name, password hash, bio, avatar)</td>
-              <td>As long as your account exists</td>
+              <td>Compte et profil (email, pseudo, empreinte du mot de passe, bio, avatar)</td>
+              <td>Tant que votre compte existe</td>
             </tr>
             <tr>
-              <td>Session cookie</td>
-              <td>7 days at most</td>
+              <td>Cookie de session</td>
+              <td>7 jours maximum</td>
             </tr>
             <tr>
-              <td>Technical logs</td>
+              <td>Journaux techniques</td>
               <td>{LOG_RETENTION}</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p>When this educational project ends: {END_OF_PROJECT}.</p>
+      <p>À la fin de ce projet pédagogique : {END_OF_PROJECT}.</p>
 
-      <h2>7. Who we share your data with</h2>
+      <h2>7. Avec qui nous partageons vos données</h2>
       <p>
-        We do not sell your data and we do not share it with advertisers. The website is hosted
-        as follows: {HOSTING}. We may disclose data if a legal obligation requires it. Your
-        data is not transferred outside the European Union.
+        Nous ne vendons pas vos données et ne les partageons pas avec des annonceurs. Le site est
+        hébergé ainsi : {HOSTING}. Nous pouvons communiquer des données si une obligation légale
+        l'exige. Vos données ne sont pas transférées hors de l'Union européenne.
       </p>
 
-      <h2>8. How we protect your data</h2>
+      <h2>8. Comment nous protégeons vos données</h2>
       <ul>
-        <li>All connections to the website use HTTPS.</li>
-        <li>Passwords are stored as Argon2 hashes, never in clear text.</li>
-        <li>The session cookie is HttpOnly and Secure.</li>
-        <li>Forms and uploads are validated on the server, and uploaded images are re-encoded.</li>
-        <li>Access to the server and the database is limited to the team members who need it.</li>
+        <li>Toutes les connexions au site passent par HTTPS.</li>
+        <li>Les mots de passe sont stockés sous forme d'empreintes Argon2, jamais en clair.</li>
+        <li>Le cookie de session est HttpOnly et Secure.</li>
+        <li>Les formulaires et les envois de fichiers sont vérifiés par le serveur, et les images envoyées sont réencodées.</li>
+        <li>L'accès au serveur et à la base de données est limité aux membres de l'équipe qui en ont besoin.</li>
       </ul>
-      <p>No system is perfectly secure, but we take reasonable measures to protect your data.</p>
+      <p>
+        Aucun système n'est parfaitement sûr, mais nous prenons des mesures raisonnables pour
+        protéger vos données.
+      </p>
 
-      <h2>9. Your rights</h2>
-      <p>Under the General Data Protection Regulation (GDPR), you have the right to:</p>
+      <h2>9. Vos droits</h2>
+      <p>Selon le Règlement général sur la protection des données (RGPD), vous avez le droit de :</p>
       <ul>
-        <li>access the data we hold about you,</li>
+        <li>accéder aux données que nous détenons sur vous,</li>
         <li>
-          rectify inaccurate data (you can edit your display name, bio and avatar yourself in
-          your <Link to="/settings/profile">profile settings</Link>),
+          rectifier des données inexactes (vous pouvez modifier vous-même votre pseudo, votre bio
+          et votre avatar dans les <Link to="/settings/profile">paramètres de votre profil</Link>),
         </li>
-        <li>erase your data (the "right to be forgotten"),</li>
-        <li>restrict the processing of your data,</li>
-        <li>receive your data in a portable format,</li>
-        <li>object to the processing based on our legitimate interest.</li>
+        <li>effacer vos données (le « droit à l'oubli »),</li>
+        <li>limiter le traitement de vos données,</li>
+        <li>recevoir vos données dans un format portable,</li>
+        <li>vous opposer au traitement fondé sur notre intérêt légitime.</li>
       </ul>
       <p>
-        To use these rights, write to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{" "}
-        from the email address of your account. We will answer within one month.
+        Pour exercer ces droits, écrivez à <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{" "}
+        depuis l'adresse email de votre compte. Nous vous répondrons sous un mois.
       </p>
       <p>
-        If you believe your rights are not respected, you can lodge a complaint with the French
-        data protection authority, the{" "}
+        Si vous estimez que vos droits ne sont pas respectés, vous pouvez déposer une réclamation
+        auprès de l'autorité française de protection des données, la{" "}
         <a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer">
           CNIL
         </a>
         .
       </p>
 
-      <h2>10. Children</h2>
+      <h2>10. Enfants</h2>
       <p>
-        This website is not intended for children under 15 years old. If you believe a child
-        under 15 has created an account, contact us and we will delete it.
+        Ce site ne s'adresse pas aux enfants de moins de 15 ans. Si vous pensez qu'un enfant de
+        moins de 15 ans a créé un compte, contactez-nous et nous le supprimerons.
       </p>
 
-      <h2>11. Changes to this policy</h2>
+      <h2>11. Modifications de cette politique</h2>
       <p>
-        If we change this policy, we update the date at the top of this page. We will also update
-        it whenever we add features that use other data, such as friends, messages or game
-        statistics.
+        Si nous modifions cette politique, nous mettons à jour la date en haut de cette page. Nous
+        la mettrons aussi à jour à chaque nouvelle fonctionnalité qui utilise d'autres données,
+        comme les amis, les messages ou les statistiques de jeu.
       </p>
 
       <h2>12. Contact</h2>
       <p>
-        For any question about this policy or your data:{" "}
+        Pour toute question sur cette politique ou sur vos données :{" "}
         <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
       </p>
     </article>

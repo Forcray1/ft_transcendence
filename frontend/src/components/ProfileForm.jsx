@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { updateProfile } from "../api/users";
 import { useAuth } from "../context/AuthContext";
+import * as ui from "../lib/ui";
 import { BIO_MAX, validateBio, validateDisplayName } from "../lib/validation";
 
 export default function ProfileForm() {
@@ -37,7 +38,7 @@ export default function ProfileForm() {
     try {
       const updated = await updateProfile(changes);
       setUser(updated); // the whole app now shows the new data
-      setMessage("Profile saved.");
+      setMessage("Profil enregistré.");
     } catch (e) {
       if (e.code === "display_name_taken") {
         setErrors({ display_name: e.message });
@@ -50,20 +51,25 @@ export default function ProfileForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate>
-      <div className="field">
-        <label htmlFor="display_name">Display name</label>
+    <form onSubmit={onSubmit} noValidate className={ui.form}>
+      <div className={ui.field}>
+        <label htmlFor="display_name">Pseudo</label>
         <input
           id="display_name"
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           maxLength={30}
           aria-invalid={Boolean(errors.display_name)}
+          className={ui.input}
         />
-        {errors.display_name && <p role="alert">{errors.display_name}</p>}
+        {errors.display_name && (
+          <p role="alert" className={ui.errorText}>
+            {errors.display_name}
+          </p>
+        )}
       </div>
 
-      <div className="field">
+      <div className={ui.field}>
         <label htmlFor="bio">Bio</label>
         <textarea
           id="bio"
@@ -71,18 +77,31 @@ export default function ProfileForm() {
           onChange={(e) => setBio(e.target.value)}
           rows={4}
           aria-invalid={Boolean(errors.bio)}
+          className={ui.input}
         />
-        <small>
+        <small className={`text-sm ${ui.muted}`}>
           {bio.length}/{BIO_MAX}
         </small>
-        {errors.bio && <p role="alert">{errors.bio}</p>}
+        {errors.bio && (
+          <p role="alert" className={ui.errorText}>
+            {errors.bio}
+          </p>
+        )}
       </div>
 
-      {errors.form && <p role="alert">{errors.form}</p>}
-      {message && <p role="status">{message}</p>}
+      {errors.form && (
+        <p role="alert" className={ui.errorText}>
+          {errors.form}
+        </p>
+      )}
+      {message && (
+        <p role="status" className={ui.successText}>
+          {message}
+        </p>
+      )}
 
-      <button type="submit" disabled={busy || !hasChanges}>
-        {busy ? "Saving..." : "Save"}
+      <button type="submit" disabled={busy || !hasChanges} className={`self-start ${ui.button}`}>
+        {busy ? "Enregistrement..." : "Enregistrer"}
       </button>
     </form>
   );
