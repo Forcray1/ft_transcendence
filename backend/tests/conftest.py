@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.core import config
 from app.core.db import Base, engine
+from app.game.rooms import rooms
 from app.main import app
 from app.ws.manager import manager as ws_manager
 from helpers import USER
@@ -23,6 +24,7 @@ def client():
     shutil.rmtree(config.AVATAR_DIR, ignore_errors=True)
     config.AVATAR_DIR.mkdir(parents=True, exist_ok=True)
     ws_manager.reset()
+    rooms.reset()
     with TestClient(app) as c:
         yield c
 

@@ -9,19 +9,26 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.router import api_router
 from app.core import config
 from app.core.errors import register_error_handlers
+from app.game.resources import preload as preload_game_data
+from app.game.rooms import rooms
 from app.ws.endpoint import router as ws_endpoint
 from app.ws.manager import manager as ws_manager
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # Dictionary and syllable pools (about 1.5 s, once per process), so the
+    # first room.start does not wait for them.
+    await run_in_threadpool(preload_game_data)
     yield
+    await rooms.shutdown()
     # Shutdown (deploy, restart): close the sockets with 1001 so that the
     # clients reconnect to the new server on their own.
     await ws_manager.close_all()
