@@ -2,8 +2,10 @@
 
 > **Status:** sections 1, 2, 6, 7 and `system.*` are implemented by the socket layer
 > (`backend/app/ws/`, day 7, zakburak). The game events (`game.*` sent by the server) are
-> produced by the engine in `backend/app/game/engine.py`. The room messages (`room.*`) are a
-> proposal, still to be validated by elsahin (game UI) and wired by avauclai.
+> produced by the engine in `backend/app/game/engine.py`. Rooms, lobby, game messages and the
+> reconnection grace period (sections 3 to 5) are implemented by the room layer
+> (`backend/app/game/rooms.py`, handlers in `backend/app/ws/handlers/`, avauclai). Not done yet:
+> saving finished matches (module #9).
 
 ## 1. Connection
 
@@ -68,7 +70,7 @@ Every message, in both directions, is one JSON object:
 | `room_full` | 16 players already in the room |
 | `not_in_room` | Action needs to be in a room |
 | `not_host` | Only the host can do this |
-| `game_running` | Action impossible while a game is running (join as player, change settings) |
+| `game_running` | Action impossible while a game is running (change settings, start another game) |
 | `not_enough_players` | Start with fewer than 2 players |
 | `invalid_settings` | Settings out of range (see `room.settings`) |
 
@@ -131,7 +133,7 @@ changes its member count, its settings or its status. To limit traffic, it sends
 | Type | Payload | Effect |
 |---|---|---|
 | `room.create` | `{ "settings"?: Settings, "visibility"?: "public" \| "private" }` | Creates a room (default `public`), the sender joins it as host and player. |
-| `room.join` | `{ "room_id": string, "as": "player" \| "spectator" }` | Joins a room by its code (from the public list, a typed code, a link or a chat invite). |
+| `room.join` | `{ "room_id": string, "as"?: "player" \| "spectator" }` | Joins a room by its code (from the public list, a typed code, a link or a chat invite). `as` defaults to `player`; during a game a newcomer is always a spectator. Sent again by a member (page refresh), it answers with `room.state` and, between games, changes their role. |
 | `room.leave` | `{}` | Leaves the room. During a game, a player who leaves is eliminated. |
 | `room.settings` | `Settings` (partial), and optionally `"visibility"` | Host only, not during a game. Changes the settings of the next game, or makes the room public or private. |
 | `room.start` | `{}` | Host only. Starts a game with every member whose role is `player`. |
@@ -327,7 +329,7 @@ async def submit_word(ctx: WsContext, data: SubmitWord) -> None:
 - Handlers of one socket run one after the other. Database work must go through
   `await run_in_threadpool(...)` so that it does not block the other sockets.
 
-- One `Game` per room, every call protected by one `asyncio.Lock` per room: this is what makes simultaneous submissions safe.
+- One `Game` per room. Every room operation is synchronous (no `await` inside), and the server has one event loop, so an operation runs from start to end before any other: this is what makes simultaneous submissions safe, without a lock.
 - A background task per running room calls `game.tick(time.monotonic())` every **100 ms** and broadcasts the returned events.
 - The engine returns `Event(type, payload, to)`. `to=None`: send to the whole room. Otherwise: send only to that user, with the `id` of the request that caused it.
 - The `Dictionary` and the three `SyllablePool` (one per difficulty) are built once at startup and shared by all rooms.
