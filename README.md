@@ -476,6 +476,8 @@ Design choices:
 | French word list | 159,916 French word forms from Lexique 4, including plurals, feminines and conjugated verbs, with abbreviations and onomatopoeias filtered out. A script rebuilds the list from the source. | avauclai |
 | Game settings | Lives, minimum and maximum turn duration, and number of players can be set per game, with defaults and validated ranges. | avauclai |
 | WebSocket protocol | One documented message format for rooms and games, shared by the backend and the frontend (`docs/protocol.md`). | avauclai |
+| Game rooms | Create a room and get a 6-character code and an invite link. Rooms are public or private and hold up to 16 players plus spectators. The host changes the settings and starts the game; if the host leaves, the oldest member takes over. The server is the only authority on the game state. | avauclai |
+| Reconnection | A player who loses the connection or refreshes the page keeps their place for 30 seconds and finds the game where it is. After that, they are removed from the room. | avauclai |
 | Brute-force protection | Login and registration are limited to 10 attempts per minute per IP (burst of 5), then answer 429 with the common JSON error. Opening WebSockets is limited too (2 per second, 10 at the same time per IP). Behind the server's proxy, the real client IP is used, and a forged `X-Forwarded-For` is ignored. | zakburak |
 | Content Security Policy | The site's pages may only load scripts, styles, images and connections from the site itself, and cannot be embedded in a frame: an injected script (XSS) would not run. | zakburak |
 | WebSocket connection | `wss://<host>/ws`, authenticated with the session cookie, with origin check, message size and rate limits, one socket per user (a new tab replaces the old one), and a common error format. `system.ping` checks the connection. | zakburak |
@@ -534,7 +536,7 @@ Design choices:
 - `system.ping` answers `system.pong`, to check a connection end to end.
 - 29 automated tests, plus an end-to-end check through nginx over `wss://`.
 
-**Still to do for this module:** the features plug into it: rooms and game (avauclai), chat (mlorenzo), presence for the friends list (#11). Then the demo of the subject: several browsers receiving live updates, and a killed connection handled gracefully.
+**Still to do for this module:** the features plug into it: rooms and game (avauclai, done), chat (mlorenzo), presence for the friends list (#11). Then the demo of the subject: several browsers receiving live updates, and a killed connection handled gracefully.
 
 **Member:** zakburak
 
@@ -583,25 +585,27 @@ The game interface (elsahin, see the Features List) is connected to the server t
 
 #### 5. Multiplayer 3+
 
-**Implemented so far:** the engine accepts games of 2 to 16 players, with a fixed turn order that skips eliminated players. It is not thread-safe on purpose: each room will own one game and serialize every call to it with a lock, so simultaneous submissions cannot corrupt the state.
+**Implemented so far:** rooms on the WebSocket layer (`backend/app/game/rooms.py`, messages in `app/ws/handlers/rooms.py` and `game.py`). A room is created with a 6-character code (no ambiguous characters such as 0/O or 1/I/L), and others join it with the code or the `/room/<code>` link. A room can be public, so it appears in the live lobby list, or private. It holds up to 16 players plus spectators. The creator is the host: only the host changes the settings and starts the game, and if the host leaves, the oldest member becomes host. Each room runs one game at a time, with a fixed turn order that skips eliminated players, and every member receives the same events at the same time. Someone who joins while a game is running becomes a spectator until the next game.
 
-**Still to do for this module:** rooms on the WebSocket layer (create, join, start), and tests with several browsers.
+Concurrency: the server runs a single asyncio event loop, and every method that reads or changes a room is synchronous (no `await` inside). Each call therefore runs from start to end before any other message is handled. Each room has a single authoritative state, and two words sent at the same moment are processed one after the other, so they cannot corrupt the game. The bomb timer and the grace periods run as background tasks that check the room again after each wait.
+
+The interface (lobby, waiting room, game, game over) is connected to it (elsahin). Complete games were played locally with 2 and 3 players. The room layer is covered by 18 automated tests (creating and joining a room, full room, host change, a full turn, an explosion through to the end of the game, leaving during a game).
+
+**Still to do for this module:** the demo of the subject: a game with 3 or 4 players on different browsers and machines.
 
 **Member:** avauclai
 
 #### 6. Remote players + reconnection
 
-**Designed so far (not implemented yet):** the reconnection rules are specified in `docs/protocol.md` (30-second grace period, full room state sent on reconnection, a second tab replaces the first one). The engine already provides the two functions this logic will use: `remove_player`, to eliminate a player once the grace period is over, and `snapshot`, the full public state to send to a player who comes back.
+**Implemented so far:** players are on different machines and play over `wss://`; the site is online at https://transcendance.codeky.fr. When a member's socket closes (refresh, closed tab, lost network), they keep their place in the room for 30 seconds and are shown as offline to the others. The game goes on in the meantime, so their bomb can still explode. If they come back within 30 seconds, the room's full state (`room.state`, with the game `snapshot`) is sent to them, the others see them online again, and they keep playing. After 30 seconds they are removed from the room, and in a running game they are eliminated (`remove_player`). A second tab replaces the first one (close code 4409), so a player never controls the same seat twice. In the browser, the WebSocket client reconnects on its own and shows a banner while the connection is lost (elsahin). Both cases, coming back in time and being removed, are covered by automated tests.
 
-**Still to do for this module:** all the reconnection logic on the WebSocket layer, with zakburak (tracking disconnected players, the 30-second grace period, rejoining the game), and a test on two machines.
+**Still to do for this module:** the demo of the subject on two machines: refresh or kill a tab during a game and rejoin the same game.
 
 **Member:** avauclai
 
 #### 7. Game customization
 
-**Implemented so far:** the settings exist in the engine (`GameSettings`) with defaults and validated ranges: lives (default 2, from 1 to 10), minimum and maximum turn duration (default 10 to 20 seconds, from 3 to 120), and number of players (2 to 16). The syllable difficulty (easy, medium, hard) is chosen with the syllable generator.
-
-**Still to do for this module:** the settings form in the room interface, sent with `room.settings`.
+**Implemented:** each room has its own settings (`RoomSettings` in `backend/app/game/rooms.py`), with defaults that are used when nothing is changed: lives (default 2, from 1 to 10), minimum and maximum turn duration (default 10 to 20 seconds, from 3 to 120), and syllable difficulty (easy, medium or hard, default medium). The room's visibility (public or private) can also be changed. Only the host can change them, with `room.settings`, and only between games. The server checks every value and refuses invalid ones (`invalid_settings`). The form is in the waiting room (`frontend/src/components/game/RoomSettings.jsx`, elsahin), and the lobby shows each public room's lives and difficulty.
 
 **Member:** avauclai
 
@@ -652,6 +656,7 @@ The game interface (elsahin, see the Features List) is connected to the server t
 - Game settings with validation, for game customization.
 - 77 automated tests for the game (words, syllables, game rules and the real word list).
 - WebSocket protocol for rooms and games (`docs/protocol.md`).
+- Room layer (`backend/app/game/rooms.py`, `app/ws/handlers/rooms.py` and `game.py`): rooms with a code and a link, public and private rooms, live lobby list, host, players and spectators, room settings, one running game per room with its bomb timer, 30-second reconnection grace period, one authoritative state per room. 18 automated tests.
 
 ### elsahin
 
@@ -782,6 +787,12 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 		- Profiles addressed by display name (/profile/<name>) instead of the sequential id; names unique whatever the case (migration 0002)
 		- Random UUID primary keys in every table instead of sequential integers, existing accounts kept (migration 0003)
 08/12/2026:
+	avauclai:
+		- Room layer on the WebSocket: create, join by code or link, leave, host, settings, start (app/game/rooms.py)
+		- Public and private rooms, live lobby list (lobby.subscribe), spectators
+		- One running game per room with its bomb timer, one authoritative state per room
+		- Reconnection: 30-second grace period, full room state sent back on return
+		- Room tests
 	elsahin:
 		- Tailwind CSS 4 setup, every existing page and component moved from plain CSS to Tailwind
 		- Design system: three directions proposed, "Arcade cabinet" chosen by the team (dark theme, violet, Bungee and Rubik fonts)
