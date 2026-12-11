@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { getUser, profilePath } from "../api/users";
+import FriendButton from "../components/FriendButton";
 import ProfileCard from "../components/ProfileCard";
 import { useAuth } from "../context/AuthContext";
 import * as ui from "../lib/ui";
@@ -62,6 +63,7 @@ export default function ProfilePage() {
           Modifier le profil
         </Link>
       )}
+      {!isMe && <FriendButton userId={profile.id} />}
     </ProfileCard>
   );
 }

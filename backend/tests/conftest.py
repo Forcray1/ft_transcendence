@@ -14,7 +14,7 @@ from app.core.db import Base, engine
 from app.game.rooms import rooms
 from app.main import app
 from app.ws.manager import manager as ws_manager
-from helpers import USER
+from helpers import BOB, CAROL, USER
 
 
 @pytest.fixture
@@ -27,6 +27,27 @@ def client():
     rooms.reset()
     with TestClient(app) as c:
         yield c
+
+
+def _login(c, user):
+    c.post("/api/auth/register", json=user)
+    c.post("/api/auth/login", json={"email": user["email"], "password": user["password"]})
+    return c
+
+
+@pytest.fixture
+def bob(client):
+    """
+    A second, independent browser (its own cookies), logged in as bob.
+    """
+    with TestClient(app) as c:
+        yield _login(c, BOB)
+
+
+@pytest.fixture
+def carol(client):
+    with TestClient(app) as c:
+        yield _login(c, CAROL)
 
 
 @pytest.fixture

@@ -30,6 +30,13 @@ const MESSAGES = {
   too_many_requests: "Trop de tentatives. Réessaie dans un moment.",
   database_unavailable: "Le serveur a un problème. Réessaie plus tard.",
   internal_error: "Le serveur a un problème. Réessaie plus tard.",
+  cannot_friend_self: "Tu ne peux pas t'ajouter toi-même.",
+  request_already_sent: "Tu as déjà envoyé une demande à cet utilisateur.",
+  already_friends: "Tu es déjà ami avec cet utilisateur.",
+  request_not_found: "Demande d'ami introuvable.",
+  cannot_accept_own_request: "Tu ne peux pas accepter ta propre demande.",
+  not_pending: "Cette demande n'est plus en attente.",
+  not_friends: "Vous n'êtes pas amis.",
 };
 const DEFAULT_MESSAGE = "Une erreur est survenue. Réessaie.";
 

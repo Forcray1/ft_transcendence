@@ -23,7 +23,7 @@ To run the whole project (recommended):
 For local development without Docker:
 - Linux, macOS, or Windows with WSL
 - Python 3.12 (with the `venv` module)
-- Node.js 18 or newer, with `npm` (for the frontend)
+- Node.js 20 or newer, with `npm` 10+ (for the frontend)
 
 ### Configuration
 
@@ -812,4 +812,6 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 		- Game screen wired to the real events: turns, live typing, accepted and rejected words, explosions, eliminations
 		- Game over screen with the winner and the ranking, then back to the waiting room
 		- Fake data removed; full games played locally with 2 and 3 players
+	mlorenzo:
+		- friend system
 ```

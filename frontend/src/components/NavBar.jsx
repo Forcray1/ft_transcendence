@@ -36,6 +36,9 @@ export default function NavBar() {
           <NavLink to="/" end className={navLink}>
             Jouer
           </NavLink>
+          <NavLink to="/friends" className={navLink}>
+            Amis
+          </NavLink>
           <NavLink to="/settings/profile" className={navLink}>
             Paramètres
           </NavLink>

@@ -346,4 +346,21 @@ Decided (tech lead, day 7):
 - Origin check on the handshake (4403), one socket per user (4409), `system.ping`, close codes 1001/1009/1013.
 
 Still open:
-- Chat (`chat.*`), presence and game invites (modules #12 and #13) will be added here by their owners, in the same format.
+- Chat (`chat.*`) and game invites (modules #12 and #13) will be added here by their owners, in the same format.
+
+## 10. Presence (module #11)
+
+A user is **online** while they have a socket open. A second tab replaces the first one
+(close code 4409), so it never makes the user go offline. Friends are told when it changes.
+
+| Direction | Type | Payload |
+|---|---|---|
+| server → client | `presence.update` | `{ "user_id": "<uuid>", "online": true }` when a friend connects |
+| server → client | `presence.update` | `{ "user_id": "<uuid>", "online": false, "last_seen_at": "2026-12-07T11:38:33+00:00" }` when their last socket closes |
+
+- Sent only to the **accepted friends** of that user who are connected. The client never asks for it.
+- There is no snapshot message: the list of friends with their status comes from
+  `GET /api/friends` (`online`, `last_seen_at`). The client loads it, applies the updates it
+  receives, and loads it again after each reconnection, because an update may have been missed.
+- Implementation: `backend/app/ws/handlers/presence.py` (`@manager.on_connect` and
+  `@manager.on_disconnect`). `last_seen_at` is stored in `users.last_seen_at`.

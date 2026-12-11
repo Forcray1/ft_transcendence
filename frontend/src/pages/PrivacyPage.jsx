@@ -90,6 +90,20 @@ export default function PrivacyPage() {
               <td>Automatiquement, à chaque requête</td>
               <td>Pour la sécurité, la prévention des abus et la correction des erreurs</td>
             </tr>
+            <tr>
+              <td>Demandes d'amis et amis</td>
+              <td>Quand vous envoyez, acceptez, refusez ou annulez une demande, ou retirez un ami</td>
+              <td>Pour le fonctionnement de la fonctionnalité amis</td>
+            </tr>
+            <tr>
+              <td>Statut en ligne et date de dernière connexion</td>
+              <td>Pendant que vous êtes connecté au site, et quand vous vous déconnectez</td>
+              <td>
+                Pour indiquer à vos amis si vous êtes en ligne, et quand vous avez été vu pour la
+                dernière fois. Votre statut de connexion est conservé uniquement en mémoire sur le
+                serveur. La date de votre dernière déconnexion est enregistrée
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -119,7 +133,7 @@ export default function PrivacyPage() {
             </tr>
             <tr>
               <td>Pseudo, bio, « membre depuis »</td>
-              <td>Les autres utilisateurs connectés, sur votre page de profil</td>
+              <td>Les autres utilisateurs connectés, sur votre page de profil. Votre pseudo et votre avatar apparaissent également quand quelqu'un recherche des utilisateurs par nom</td>
             </tr>
             <tr>
               <td>Image d'avatar</td>
@@ -132,6 +146,14 @@ export default function PrivacyPage() {
             <tr>
               <td>Journaux techniques</td>
               <td>Les membres de l'équipe qui gèrent le serveur</td>
+            </tr>
+            <tr>
+              <td>Liste d'amis et demandes d'amis</td>
+              <td>Vous, et l'autre personne concernée par chaque demande ou amitié</td>
+            </tr>
+            <tr>
+              <td>Statut en ligne et date de dernière connexion</td>
+              <td>Vos amis uniquement</td>
             </tr>
           </tbody>
         </table>
@@ -207,6 +229,17 @@ export default function PrivacyPage() {
               <td>Journaux techniques</td>
               <td>{LOG_RETENTION}</td>
             </tr>
+            <tr>
+              <td>Demandes d'amis et amitiés</td>
+              <td>
+                Une demande jusqu'à ce qu'elle soit acceptée, refusée ou annulée. Une amitié
+                jusqu'à ce que vous ou votre ami la supprimiez, ou qu'un compte soit supprimé
+              </td>
+            </tr>
+            <tr>
+              <td>Date de dernière connexion</td>
+              <td>Tant que votre compte existe</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -268,7 +301,7 @@ export default function PrivacyPage() {
       <p>
         Si nous modifions cette politique, nous mettons à jour la date en haut de cette page. Nous
         la mettrons aussi à jour à chaque nouvelle fonctionnalité qui utilise d'autres données,
-        comme les amis, les messages ou les statistiques de jeu.
+        comme les messages ou les statistiques de jeu.
       </p>
 
       <h2>12. Contact</h2>

@@ -78,3 +78,60 @@
     @apply bg-primary text-white;
   }
 }
+
+/* --- Amis --- */
+.user-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.5rem;
+}
+
+.user-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.row-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.friend-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.status-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--color-line);
+  flex-shrink: 0;
+}
+
+.status-online {
+  color: var(--color-success);
+}
+
+.status-online .status-dot {
+  background: var(--color-success);
+}

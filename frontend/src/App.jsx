@@ -5,6 +5,7 @@ import NavBar from "./components/NavBar";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { useAuth } from "./context/AuthContext";
 import EditProfilePage from "./pages/EditProfilePage";
+import FriendsPage from "./pages/FriendsPage";
 import LobbyPage from "./pages/LobbyPage";
 import LoginPage from "./pages/LoginPage";
 import PrivacyPage from "./pages/PrivacyPage";
@@ -18,6 +19,7 @@ const PRIVATE_ROUTES = [
   { path: "/room/:code", page: <RoomPage /> },
   { path: "/profile/:name", page: <ProfilePage /> },
   { path: "/settings/profile", page: <EditProfilePage /> },
+  { path: "/friends", page: <FriendsPage /> },
 ];
 
 export default function App() {
