@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
+import { SocketProvider } from "./context/SocketContext";
 // Fonts of the design system, bundled with the app (no external font server).
 // Latin subset only: it covers French accents (é, è, ç, œ...).
 import "@fontsource/bungee/latin-400.css";
@@ -16,7 +17,10 @@ createRoot(document.getElementById("root")).render(
     {/* Opt in to the React Router v7 behaviors now: removes the "Future Flag" console warnings. */}
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthProvider>
-        <App />
+        {/* Inside AuthProvider: the socket opens when a user is logged in */}
+        <SocketProvider>
+          <App />
+        </SocketProvider>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,

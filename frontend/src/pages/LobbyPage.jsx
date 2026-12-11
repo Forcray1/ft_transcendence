@@ -1,19 +1,40 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRightIcon, EyeIcon, Heart, PlusIcon, UsersIcon } from "../components/icons";
-import { FAKE_LOBBY_ROOMS } from "../lib/fakeData";
-import { DIFFICULTY_LABEL } from "../lib/labels";
-import { fakeRoomCode, isRoomCode, normalizeRoomCode, roomPath } from "../lib/roomCode";
+import { useOnConnect, useSocket, useSocketEvent } from "../context/SocketContext";
+import { DIFFICULTY_LABEL, socketErrorMessage } from "../lib/labels";
+import { isRoomCode, normalizeRoomCode, roomPath } from "../lib/roomCode";
 import * as ui from "../lib/ui";
 
 // Home page: create a room, join one with its code, or pick a public room.
-// TODO (sockets): send lobby.subscribe and read the list from lobby.rooms;
-// "Create a room" sends room.create and opens the room from the room.state answer.
+// The list comes from the server: lobby.subscribe, then a lobby.rooms at each change.
 export default function LobbyPage() {
   const navigate = useNavigate();
+  const { client, status } = useSocket();
   const [code, setCode] = useState("");
   const [error, setError] = useState(null);
-  const { rooms } = FAKE_LOBBY_ROOMS;
+  const [rooms, setRooms] = useState(null); // null: list not received yet
+  const [createError, setCreateError] = useState(null);
+  const [creating, setCreating] = useState(false);
+
+  // Subscribe again after each reconnection: the server forgets it with the connection.
+  useOnConnect(() => {
+    client.send("lobby.subscribe");
+    return () => client.send("lobby.unsubscribe");
+  }, []);
+  useSocketEvent("lobby.rooms", (payload) => setRooms(payload.rooms));
+
+  async function onCreate() {
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const state = await client.request("room.create", {});
+      navigate(roomPath(state.room_id));
+    } catch (err) {
+      setCreateError(socketErrorMessage(err));
+      setCreating(false);
+    }
+  }
 
   function onJoin(event) {
     event.preventDefault();
@@ -39,10 +60,22 @@ export default function LobbyPage() {
         </div>
 
         <div className={`${ui.panel} flex flex-col gap-6`}>
-          <button type="button" onClick={() => navigate(roomPath(fakeRoomCode()))} className={`${ui.button} w-full`}>
-            <PlusIcon />
-            Créer une room
-          </button>
+          <div className="flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={onCreate}
+              disabled={creating || status !== "open"}
+              className={`${ui.button} w-full`}
+            >
+              <PlusIcon />
+              {creating ? "Création..." : "Créer une room"}
+            </button>
+            {createError && (
+              <p role="alert" className={`text-sm ${ui.errorText}`}>
+                {createError}
+              </p>
+            )}
+          </div>
 
           <div className="flex items-center gap-3 text-xs tracking-widest text-muted uppercase">
             <span className="h-0.5 flex-1 bg-line" />
@@ -85,10 +118,18 @@ export default function LobbyPage() {
       <section>
         <div className="mb-6 flex items-end justify-between gap-4">
           <h2 className="font-display text-2xl">Rooms publiques</h2>
-          <span className="text-sm text-muted">{rooms.length} room{rooms.length > 1 ? "s" : ""}</span>
+          {rooms && (
+            <span className="text-sm text-muted">
+              {rooms.length} room{rooms.length > 1 ? "s" : ""}
+            </span>
+          )}
         </div>
 
-        {rooms.length === 0 ? (
+        {rooms === null ? (
+          <p className={`${ui.panel} text-center text-muted`} aria-live="polite">
+            {status === "open" ? "Chargement des rooms..." : "Connexion au serveur..."}
+          </p>
+        ) : rooms.length === 0 ? (
           <p className={`${ui.panel} text-center text-muted`}>Aucune room publique pour l'instant. Crée la tienne !</p>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
@@ -152,7 +193,10 @@ function RoomCard({ room }) {
             {room.spectators}
           </span>
         )}
-        <Link to={roomPath(room.room_id)} className={`${ui.buttonSmall} ml-auto`}>
+        <Link
+          to={watchOnly ? `${roomPath(room.room_id)}?as=spectator` : roomPath(room.room_id)}
+          className={`${ui.buttonSmall} ml-auto`}
+        >
           {watchOnly ? "Regarder" : "Rejoindre"}
           <ArrowRightIcon size={16} />
         </Link>

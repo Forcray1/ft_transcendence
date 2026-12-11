@@ -487,8 +487,8 @@ Design choices:
 | Unexpected errors | A bug returns the common JSON error format (`internal_error`) without any internal detail, and its traceback goes to the server log. Unknown routes and wrong methods also answer in the common format (`not_found`, `method_not_allowed`). | zakburak |
 | Design system | One dark "Arcade cabinet" theme for the whole interface: color, font and animation tokens in Tailwind, shared styles for buttons, inputs, cards and links, self-hosted fonts. Every existing page (login, registration, profile, edit profile, Privacy Policy) was moved to it. | elsahin |
 | Responsive layout and navigation | Navigation bar with the logo, Play and Settings links, the current user and logout; a footer stuck to the bottom; every page usable on a phone. | elsahin |
-| Lobby | Home page after login: create a room, join one with its 6-character code (checked in the browser), and the list of public rooms with their status (open, in game, full), players, host, lives, difficulty and spectators. Uses fake data shaped exactly like `lobby.rooms` until it is connected. | elsahin |
-| Game screen | Players seated around the syllable, with their lives, the current player highlighted, what they type shown live, eliminated and offline players marked; a burning fuse without countdown (the turn duration is hidden); the word input, the players' scores, the last moves and an invite link. Uses fake data shaped exactly like `room.state` until it is connected. | elsahin |
+| Lobby | Home page after login: create a room, join one with its 6-character code (checked in the browser), and the list of public rooms with their status (open, in game, full), players, host, lives, difficulty and spectators. The list updates live from the server (`lobby.subscribe`); "Watch" joins a running or full room as a spectator. | elsahin |
+| Game screen | Players seated around the syllable, with their lives, the current player highlighted, what they type shown live, eliminated and offline players marked; a burning fuse without countdown (the turn duration is hidden); the word input with the reason when a word is refused, the players' scores, the last moves and an invite link. Before and between games: a waiting room (members, host, player or spectator, settings editable by the host, start button) and the result of the last game with its ranking. Everything comes from the server's WebSocket events. | elsahin |
 | French interface | Every page is in French, including the Privacy Policy. API errors (in English) are shown in French from their error code, and an unreachable server gives a clear message. | elsahin |
 | No console errors | Every page was checked in a browser with no error or warning in the console. | elsahin |
 
@@ -577,9 +577,7 @@ Design choices:
 
 **Implemented so far:** the game engine (`backend/app/game/`), written as plain Python with no network, database or clock access. The server is authoritative: clients only send intentions (submit a word, leave), and the engine decides and returns the events to broadcast, in the `{type, payload}` format of the WebSocket protocol. The current time is passed in by the caller, which makes the engine deterministic and easy to test. It covers word validation (syllable, dictionary, words already played), turn order, the hidden turn timer, lives, elimination, the winner and the final ranking. Words are checked against a list of 159,916 French word forms built from Lexique 4, and every syllable that can be drawn appears in at least 50 words, so there is always an answer. The behavior is covered by 77 automated tests (25 for words and syllables, 31 for the game rules, 21 on the real word list). The message format between the server and the browsers is documented in `docs/protocol.md`.
 
-The game interface exists with fake data (elsahin, see the Features List): the lobby (`src/pages/LobbyPage.jsx`) and the game screen (`src/pages/RoomPage.jsx`). Their fake data (`src/lib/fakeData.js`) has exactly the shape of the protocol messages, and each page lists in a `TODO (sockets)` comment the messages it must send and receive.
-
-**Still to do for this module:** connect the engine to the WebSocket layer, then connect the interface to it (avauclai and elsahin).
+The game interface (elsahin, see the Features List) is connected to the server through one WebSocket client (`src/lib/socket.js`, `src/context/SocketContext.jsx`): the lobby (`src/pages/LobbyPage.jsx`) and the room (`src/pages/RoomPage.jsx`, with `src/hooks/useRoom.js` and `src/components/game/`). The browser only sends intentions (`room.create`, `room.join`, `room.start`, `game.submit_word`, `game.typing`...) and shows the events the server sends back; every word is checked by the server.
 
 **Member:** avauclai
 
@@ -662,7 +660,8 @@ The game interface exists with fake data (elsahin, see the Features List): the l
 - App shell: routes for the lobby and the rooms, wider layout, navigation bar with the logo and the main links, footer at the bottom, responsive pages.
 - Lobby page: create a room, join with a code (format checked like the server), public room list.
 - Game screen: players around the syllable (`components/game/PlayerSeat.jsx`), burning fuse without countdown (`components/game/Bomb.jsx`), live typing, word input, scores, last moves, invite link.
-- Fake data with the exact shape of the protocol messages (`src/lib/fakeData.js`), so wiring the WebSocket only changes where the data comes from.
+- WebSocket client (`src/lib/socket.js`): one connection for the whole app while logged in, requests with their answer, automatic reconnection, and a banner when the connection is lost or the game is open in another tab.
+- Lobby and room wired to the server: live public room list, room creation, waiting room with the host's settings, the game from the real events, the game over screen with the ranking.
 - French interface: every page translated, API error codes shown as French messages, clear message when the server cannot be reached.
 - Console cleaned: no error or warning on any page (React Router v7 flags enabled).
 
@@ -728,7 +727,7 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 - The HTTPS certificate is self-signed, so browsers show a warning that must be accepted once.
 - Avatars are stored on the server's disk (`MEDIA_DIR`, the `media` volume with Docker). Animated GIFs keep only their first frame.
 - Uploads are not rate limited yet.
-- The game engine is not connected to the WebSocket layer yet. The lobby and game screens exist but show fake data (`src/lib/fakeData.js`): creating or joining a room only opens the game screen, and the words played are checked in the browser, not by the server.
+- Games are not saved yet: the result is shown at the end, but there is no match history or stats (module #9).
 - The Terms of Service page does not exist yet, so the footer only links to the Privacy Policy.
 - In development without Docker, the frontend calls the backend directly (`http://localhost:8000`, with CORS enabled for the local frontend). With Docker, nginx serves the frontend and the API on a single origin.
 
@@ -792,4 +791,13 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 		- Game screen (players around the syllable, fuse animation, live typing, scores, last moves) with fake data shaped like room.state
 		- Interface translated to French, including the Privacy Policy; API errors shown in French
 		- No error or warning in the browser console on any page
+11/12/2026:
+	elsahin:
+		- WebSocket client (src/lib/socket.js): requests with answers, automatic reconnection, close codes handled
+		- One socket for the whole app while logged in (SocketProvider), banner when the connection is lost or the game is open in another tab
+		- Lobby wired to the server: live public room list (lobby.subscribe), room creation, "Watch" joins as a spectator
+		- Waiting room: members, host badge, player/spectator switch, settings editable by the host only, start button
+		- Game screen wired to the real events: turns, live typing, accepted and rejected words, explosions, eliminations
+		- Game over screen with the winner and the ranking, then back to the waiting room
+		- Fake data removed; full games played locally with 2 and 3 players
 ```
