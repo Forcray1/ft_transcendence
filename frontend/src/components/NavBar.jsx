@@ -1,12 +1,11 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "./Avatar";
-import { LogoMark } from "./icons";
+import { DoorIcon, LogoMark } from "./icons";
 import { profilePath } from "../api/users";
+import { APP_NAME } from "../lib/app";
 import * as ui from "../lib/ui";
 
-// Placeholder until the team picks the game's name.
-const APP_NAME = "ft_transcendence";
 
 const navLink = ({ isActive }) =>
   `rounded-lg px-3 py-2 text-sm font-medium transition ${
@@ -48,8 +47,10 @@ export default function NavBar() {
           <Avatar src={user.avatar_url} name={user.display_name} size={36} />
           <span className="hidden sm:inline">{user.display_name}</span>
         </Link>
-        <button type="button" onClick={onLogout} className={ui.buttonSmall}>
-          Déconnexion
+        {/* Icon only on phones: the bar must fit on a 360 px screen */}
+        <button type="button" onClick={onLogout} className={ui.buttonSmall} aria-label="Déconnexion">
+          <DoorIcon size={16} className="sm:hidden" />
+          <span className="hidden sm:inline">Déconnexion</span>
         </button>
       </div>
     </header>

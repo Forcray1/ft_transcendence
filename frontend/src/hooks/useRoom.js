@@ -1,4 +1,4 @@
-import { useReducer } from "react";
+import { useCallback, useEffect, useReducer } from "react";
 import { useOnConnect, useSocket, useSocketEvent } from "../context/SocketContext";
 
 // Live state of one room, built from the server's messages (docs/protocol.md,
@@ -7,6 +7,9 @@ import { useOnConnect, useSocket, useSocketEvent } from "../context/SocketContex
 // only keeps what it said.
 
 const FEED_SIZE = 30;
+// After game.over, the final board stays on screen this long (the victory
+// moment) before the waiting room. The players can skip it.
+const FINALE_MS = 4000;
 
 const initialState = {
   room: null, // payload of the last room.state for this room
@@ -15,6 +18,7 @@ const initialState = {
   feed: [], // last game events, newest first: { key, kind, player, text, reason }
   typing: {}, // player id -> what they are typing (game.typing)
   lastResult: null, // payload of the last game.over, shown until the next game
+  finale: null, // the finished game, drawn a few seconds after game.over: { ...game, winner, finished: true }
   explosions: 0, // counts game.explosion, to replay the bomb animation
   nextKey: 1,
 };
@@ -60,7 +64,7 @@ function reducer(state, { type, payload }) {
       return { ...state, closed: true };
 
     case "game.started":
-      return { ...state, room: { ...room, game: payload }, feed: [], typing: {}, lastResult: null };
+      return { ...state, room: { ...room, game: payload }, feed: [], typing: {}, lastResult: null, finale: null };
     case "game.turn":
       return {
         ...state,
@@ -93,8 +97,16 @@ function reducer(state, { type, payload }) {
       return addFeed({ ...state, room: next }, { kind: "eliminated", player: payload.player, reason: payload.reason });
     }
     case "game.over":
-      // The room.state that follows sets game to null (back to the waiting room).
-      return { ...state, lastResult: payload };
+      // The room.state that follows sets game to null (back to the waiting
+      // room): keep the final board for the victory moment.
+      return {
+        ...state,
+        lastResult: payload,
+        finale: { ...room.game, players: payload.players, current_player: null, winner: payload.winner, finished: true },
+        typing: {},
+      };
+    case "finale_end":
+      return { ...state, finale: null };
     default:
       return state;
   }
@@ -135,5 +147,13 @@ export function useRoom(roomId, role) {
     useSocketEvent(type, (payload) => dispatch({ type, payload }));
   }
 
-  return state;
+  // The victory moment ends by itself.
+  const endFinale = useCallback(() => dispatch({ type: "finale_end" }), []);
+  useEffect(() => {
+    if (!state.finale) return undefined;
+    const timer = setTimeout(endFinale, FINALE_MS);
+    return () => clearTimeout(timer);
+  }, [state.finale, endFinale]);
+
+  return { ...state, endFinale };
 }

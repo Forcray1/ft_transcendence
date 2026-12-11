@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
+import AuthLayout from "../components/AuthLayout";
 import { useAuth } from "../context/AuthContext";
 import * as ui from "../lib/ui";
 
@@ -43,73 +44,75 @@ export default function RegisterPage() {
   }
 
   return (
-    <form onSubmit={onSubmit} className={`${ui.panel} ${ui.form} mx-auto max-w-md`}>
-      <h1 className={ui.h1}>Créer un compte</h1>
-      <div className={ui.field}>
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          className={ui.input}
-        />
-      </div>
-      <div className={ui.field}>
-        <label htmlFor="displayName">Pseudo</label>
-        <input
-          id="displayName"
-          type="text"
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          required
-          className={ui.input}
-        />
-      </div>
-      <div className={ui.field}>
-        <label htmlFor="password">Mot de passe</label>
-        <input
-          id="password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          className={ui.input}
-        />
-      </div>
-      <div className={ui.field}>
-        <label htmlFor="confirmPassword">Confirme le mot de passe</label>
-        <input
-          id="confirmPassword"
-          type="password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          required
-          className={ui.input}
-        />
-      </div>
-      <p className={ui.muted}>
-        En créant un compte, tu acceptes notre{" "}
-        <Link to="/privacy" className={ui.link}>
-          politique de confidentialité
-        </Link>
-        .
-      </p>
-      {error && (
-        <p role="alert" className={ui.errorText}>
-          {error}
+    <AuthLayout>
+      <form onSubmit={onSubmit} className={`${ui.panel} ${ui.form}`}>
+        <h1 className={ui.h1}>Créer un compte</h1>
+        <div className={ui.field}>
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className={ui.input}
+          />
+        </div>
+        <div className={ui.field}>
+          <label htmlFor="displayName">Pseudo</label>
+          <input
+            id="displayName"
+            type="text"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            required
+            className={ui.input}
+          />
+        </div>
+        <div className={ui.field}>
+          <label htmlFor="password">Mot de passe</label>
+          <input
+            id="password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            className={ui.input}
+          />
+        </div>
+        <div className={ui.field}>
+          <label htmlFor="confirmPassword">Confirme le mot de passe</label>
+          <input
+            id="confirmPassword"
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+            className={ui.input}
+          />
+        </div>
+        <p className={ui.muted}>
+          En créant un compte, tu acceptes notre{" "}
+          <Link to="/privacy" className={ui.link}>
+            politique de confidentialité
+          </Link>
+          .
         </p>
-      )}
-      <button type="submit" disabled={busy} className={`self-start ${ui.button}`}>
-        {busy ? "Création..." : "Créer mon compte"}
-      </button>
-      <p>
-        Déjà un compte ?{" "}
-        <Link to="/login" className={ui.link}>
-          Se connecter
-        </Link>
-      </p>
-    </form>
+        {error && (
+          <p role="alert" className={ui.errorText}>
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={busy} className={`self-start ${ui.button}`}>
+          {busy ? "Création..." : "Créer mon compte"}
+        </button>
+        <p>
+          Déjà un compte ?{" "}
+          <Link to="/login" className={ui.link}>
+            Se connecter
+          </Link>
+        </p>
+      </form>
+    </AuthLayout>
   );
 }

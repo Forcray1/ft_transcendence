@@ -4,9 +4,10 @@ import Avatar from "../components/Avatar";
 import GameBoard from "../components/game/GameBoard";
 import RoomSettings from "../components/game/RoomSettings";
 import WaitingRoom from "../components/game/WaitingRoom";
-import { DoorIcon, EyeIcon, Heart, LinkIcon } from "../components/icons";
+import { DoorIcon, EyeIcon, Heart, LinkIcon, SoundOffIcon, SoundOnIcon } from "../components/icons";
 import { useAuth } from "../context/AuthContext";
 import { useSocket, useSocketEvent } from "../context/SocketContext";
+import { useGameSounds, useMuted } from "../hooks/useGameSounds";
 import { useRoom } from "../hooks/useRoom";
 import { REJECT_REASON, socketErrorMessage } from "../lib/labels";
 import { normalizeRoomCode, roomPath } from "../lib/roomCode";
@@ -25,8 +26,10 @@ export default function RoomPage() {
   const roomId = normalizeRoomCode(code);
   const role = searchParams.get("as") === "spectator" ? "spectator" : "player";
 
-  const { room, joinError, closed, feed, typing, lastResult, explosions } = useRoom(roomId, role);
+  const { room, joinError, closed, feed, typing, lastResult, explosions, finale, endFinale } = useRoom(roomId, role);
   const [actionError, setActionError] = useState(null);
+  const [muted, setMuted] = useMuted();
+  useGameSounds(user.id);
   const [copied, setCopied] = useState(false);
 
   // Errors of what this page sends (room.start, room.settings...), shown a few seconds.
@@ -71,7 +74,8 @@ export default function RoomPage() {
     members[id] ?? { id, display_name: "Joueur parti", avatar_url: DEFAULT_AVATAR, connected: false };
   const spectators = room.members.filter((m) => m.role === "spectator");
   const isHost = room.host === user.id;
-  const { game } = room;
+  // The running game, or for a few seconds after it ends, the final board.
+  const game = room.game ?? finale;
 
   async function copyLink() {
     try {
@@ -113,11 +117,19 @@ export default function RoomPage() {
           {room.visibility === "private" && (
             <span className="rounded-full bg-raised px-2.5 py-1 text-xs text-muted">Privée</span>
           )}
-          <span className="hidden items-center gap-1.5 text-sm text-muted sm:ml-auto sm:flex">
-            <EyeIcon size={16} />
-            {spectators.length} spectateur{spectators.length > 1 ? "s" : ""}
-          </span>
-          <button type="button" onClick={leave} className={`${ui.buttonSmall} ml-auto sm:ml-0`}>
+          <Spectators spectators={spectators} />
+          <button
+            type="button"
+            onClick={() => setMuted(!muted)}
+            // A toggle: fixed name, its state says whether the sound is on.
+            aria-pressed={!muted}
+            aria-label="Son"
+            title={muted ? "Activer le son" : "Couper le son"}
+            className={`${ui.buttonSmall} px-3`}
+          >
+            {muted ? <SoundOffIcon size={18} /> : <SoundOnIcon size={18} />}
+          </button>
+          <button type="button" onClick={leave} className={ui.buttonSmall}>
             <DoorIcon size={16} />
             Quitter
           </button>
@@ -132,6 +144,7 @@ export default function RoomPage() {
         {game ? (
           <GameBoard
             game={game}
+            onSkip={endFinale}
             settings={room.settings}
             memberOf={memberOf}
             meId={user.id}
@@ -151,12 +164,14 @@ export default function RoomPage() {
         )}
       </section>
 
-      <aside className="flex flex-col gap-6">
+      {/* During a game, the side column takes the game's height and never makes
+          it taller (lg:absolute): the moves list scrolls inside instead. */}
+      <aside className="relative">
         {game ? (
-          <>
+          <div className="flex flex-col gap-6 lg:absolute lg:inset-0">
             <Scoreboard game={game} memberOf={memberOf} />
             <Feed feed={feed} memberOf={memberOf} />
-          </>
+          </div>
         ) : (
           <RoomSettings room={room} editable={isHost} onChange={changeSettings} />
         )}
@@ -165,11 +180,40 @@ export default function RoomPage() {
   );
 }
 
+const SHOWN_SPECTATORS = 4;
+
+// Who watches: a few stacked avatars and the count, every name on hover.
+function Spectators({ spectators }) {
+  const count = spectators.length;
+  const label = `${count} spectateur${count > 1 ? "s" : ""}`;
+  return (
+    <span
+      className="ml-auto flex items-center gap-2 text-sm text-muted"
+      title={count ? spectators.map((m) => m.display_name).join(", ") : undefined}
+    >
+      <EyeIcon size={16} />
+      {count > 0 && (
+        <span className="hidden -space-x-2 sm:flex" aria-hidden="true">
+          {spectators.slice(0, SHOWN_SPECTATORS).map((m) => (
+            <Avatar key={m.id} src={m.avatar_url} name={m.display_name} size={24} className="ring-2 ring-panel" />
+          ))}
+        </span>
+      )}
+      {/* The number alone on phones; screen readers get the sr-only label */}
+      <span className="tabular-nums" aria-hidden="true">
+        <span className="sm:hidden">{count}</span>
+        <span className="hidden sm:inline">{label}</span>
+      </span>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
 function Scoreboard({ game, memberOf }) {
   return (
-    <section className="rounded-3xl border-2 border-line bg-panel p-5">
+    <section className="flex min-h-0 shrink-0 flex-col rounded-3xl border-2 border-line bg-panel p-5 lg:max-h-[60%]">
       <h2 className="mb-4 font-display text-sm tracking-widest text-muted">Joueurs</h2>
-      <ol className="flex flex-col gap-3">
+      <ol className="-mr-2 flex min-h-0 flex-col gap-3 overflow-y-auto pr-2">
         {game.players.map((player) => {
           const member = memberOf(player.id);
           return (
@@ -208,12 +252,12 @@ function feedText(item) {
 
 function Feed({ feed, memberOf }) {
   return (
-    <section className="rounded-3xl border-2 border-line bg-panel p-5">
+    <section className="flex min-h-0 flex-1 flex-col rounded-3xl border-2 border-line bg-panel p-5">
       <h2 className="mb-4 font-display text-sm tracking-widest text-muted">Derniers coups</h2>
       {feed.length === 0 ? (
         <p className="text-sm text-muted">Rien pour l'instant.</p>
       ) : (
-        <ul className="flex flex-col gap-2.5 text-sm">
+        <ul className="-mr-2 flex max-h-72 min-h-0 flex-col gap-2.5 overflow-y-auto pr-2 text-sm lg:max-h-none">
           {feed.map((item) => (
             <li key={item.key} className="flex items-baseline gap-2">
               <span className="shrink-0 font-medium">{memberOf(item.player).display_name}</span>

@@ -3,11 +3,12 @@ import { Heart } from "../icons";
 
 // One player around the table.
 // member: from room.state.members; player: from game.players (lives, alive).
-export default function PlayerSeat({ member, player, maxLives, isCurrent, isMe, typing }) {
+// isWinner: the game is over and this player won.
+export default function PlayerSeat({ member, player, maxLives, isCurrent, isWinner = false, isMe, typing }) {
   const out = !player.alive;
 
   let ring = "";
-  if (isCurrent) ring = "ring-4 ring-fuse ring-offset-4 ring-offset-panel";
+  if (isCurrent || isWinner) ring = "ring-4 ring-fuse ring-offset-4 ring-offset-panel";
   else if (isMe) ring = "ring-2 ring-primary ring-offset-2 ring-offset-panel";
 
   return (
@@ -31,6 +32,7 @@ export default function PlayerSeat({ member, player, maxLives, isCurrent, isMe, 
         {isMe && <span className="text-muted"> (toi)</span>}
       </span>
 
+      {isWinner && <span className="text-xs font-medium tracking-widest text-fuse uppercase">Vainqueur</span>}
       {out ? (
         <span className="text-xs text-muted">éliminé</span>
       ) : (

@@ -239,7 +239,8 @@ docker compose logs -f backend
 - **Vite 5** as the development server and build tool
 - **Tailwind CSS 4** (Vite plugin) for the styles, with the design system's colors and fonts declared once as theme variables in `src/styles.css`
 - **Bungee** and **Rubik** fonts, self-hosted with **Fontsource** (the Content Security Policy only allows fonts served by the site itself)
-- The native `fetch` API for calls to the backend
+- The native `fetch` API for calls to the backend, and the native `WebSocket` API for rooms and games
+- The **Web Audio API** for the game sounds, generated in the browser (no audio file)
 
 ### Backend
 
@@ -490,8 +491,11 @@ Design choices:
 | Unexpected errors | A bug returns the common JSON error format (`internal_error`) without any internal detail, and its traceback goes to the server log. Unknown routes and wrong methods also answer in the common format (`not_found`, `method_not_allowed`). | zakburak |
 | Design system | One dark "Arcade cabinet" theme for the whole interface: color, font and animation tokens in Tailwind, shared styles for buttons, inputs, cards and links, self-hosted fonts. Every existing page (login, registration, profile, edit profile, Privacy Policy) was moved to it. | elsahin |
 | Responsive layout and navigation | Navigation bar with the logo, Play and Settings links, the current user and logout; a footer stuck to the bottom; every page usable on a phone. | elsahin |
-| Lobby | Home page after login: create a room, join one with its 6-character code (checked in the browser), and the list of public rooms with their status (open, in game, full), players, host, lives, difficulty and spectators. The list updates live from the server (`lobby.subscribe`); "Watch" joins a running or full room as a spectator. | elsahin |
-| Game screen | Players seated around the syllable, with their lives, the current player highlighted, what they type shown live, eliminated and offline players marked; a burning fuse without countdown (the turn duration is hidden); the word input with the reason when a word is refused, the players' scores, the last moves and an invite link. Before and between games: a waiting room (members, host, player or spectator, settings editable by the host, start button) and the result of the last game with its ranking. Everything comes from the server's WebSocket events. | elsahin |
+| Lobby | Home page after login: create a room, join one with its 6-character code (checked in the browser), and the list of public rooms with their status (open, in game, full), players, host, lives, difficulty and spectators. The list updates live from the server (`lobby.subscribe`), with the number of people in public rooms; an eye button watches any room as a spectator, and a last "New room" card creates one. A short example turn plays once next to the title to show how the game works. | elsahin |
+| Game screen | Players seated around the syllable, with their lives, the current player highlighted, what they type shown live, eliminated and offline players marked; a burning fuse without countdown (the turn duration is hidden) that speeds up, turns red and shakes once the bomb can explode; the word input with the reason when a word is refused, the players' scores, the last moves and an invite link. Before and between games: a waiting room (members, host, player or spectator, settings editable by the host, start button) and the result of the last game with its ranking. The end of a game stays on the board for a few seconds: victory card, winner highlighted, confetti, then the waiting room (skippable). Everything comes from the server's WebSocket events. | elsahin |
+| Spectator mode | Watch a room from the lobby or switch to "Watch" in the waiting room. Spectators see the game live (syllable, typing, words, lives) with a "Spectator mode" badge and no word input; the room header shows who is watching. The server refuses any word they send. | elsahin |
+| Game sounds | Arcade sounds generated in the browser: game start, your turn, word accepted or refused, explosion, elimination, victory and defeat. A sound button in the room turns them off, and the choice is remembered. Sound only repeats what the screen shows. | elsahin |
+| Login and register pages | On wide screens, the game's logo, tagline and example turn next to the form; on phones, only the logo above the form. | elsahin |
 | French interface | Every page is in French, including the Privacy Policy. API errors (in English) are shown in French from their error code, and an unreachable server gives a clear message. | elsahin |
 | No console errors | Every page was checked in a browser with no error or warning in the console. | elsahin |
 
@@ -612,6 +616,14 @@ The interface (lobby, waiting room, game, game over) is connected to it (elsahin
 
 #### 8. Spectator mode
 
+**Why:** watching a game is how a new player learns it, and how friends follow a game they cannot join (it is running or full).
+
+**Implemented:** on the server (avauclai's room layer), a member joins a room as a player or a spectator (`room.join` with `as`), and anyone who joins during a game becomes a spectator. A spectator can never be the current player, so any word they send is refused (`not_your_turn`, sent to them only) and what they type is never relayed. In the interface (elsahin): an eye button in the lobby watches any public room, "Watch" is the only choice for a running or full room, and the waiting room has a Play / Watch switch. During the game, spectators get the same live board with a "Spectator mode" badge instead of the word input, and the room header shows the spectators' avatars and count. Tested with three accounts: two players and one spectator, who saw the game live; a word forced through the spectator's own socket was refused by the server and never reached the players.
+
+**Still to do for this module:** the demo of the subject with three users on different browsers.
+
+**Member:** elsahin (server side: avauclai)
+
 #### 9. Game stats + match history
 
 #### 10. Gamification
@@ -668,6 +680,9 @@ The interface (lobby, waiting room, game, game over) is connected to it (elsahin
 - Game screen: players around the syllable (`components/game/PlayerSeat.jsx`), burning fuse without countdown (`components/game/Bomb.jsx`), live typing, word input, scores, last moves, invite link.
 - WebSocket client (`src/lib/socket.js`): one connection for the whole app while logged in, requests with their answer, automatic reconnection, and a banner when the connection is lost or the game is open in another tab.
 - Lobby and room wired to the server: live public room list, room creation, waiting room with the host's settings, the game from the real events, the game over screen with the ranking.
+- Spectator mode in the interface: watch buttons in the lobby, Play / Watch switch, spectator badge and no word input during the game, spectators shown in the room header.
+- Game feel: the fuse speeds up, turns red and shakes once the bomb can explode; a victory moment at the end of a game (victory card, confetti, ranking arriving row by row); game sounds generated with the Web Audio API, with a mute button.
+- Fuller pages: an example turn that plays once on the lobby and the login pages, live player count, a "New room" card, two-column login and register pages.
 - French interface: every page translated, API error codes shown as French messages, clear message when the server cannot be reached.
 - Console cleaned: no error or warning on any page (React Router v7 flags enabled).
 
@@ -675,6 +690,9 @@ The interface (lobby, waiting room, game, game over) is connected to it (elsahin
 - *Fonts and the Content Security Policy:* nginx only allows fonts served by the site (`font-src 'self'`), so Google Fonts could not be used. Solved by bundling the fonts with Fontsource, Latin subset only to keep the build small.
 - *No countdown in the game:* the protocol hides the turn duration, so the design's countdown ring could not show a time. Solved with a looping fuse animation around the syllable.
 - *Wrong package:* `npm install tailwind` installs an unrelated package; Tailwind CSS is `tailwindcss` with `@tailwindcss/vite`.
+- *Knowing when the bomb is close without a countdown:* the server draws each turn's duration between the room's minimum and maximum, which are public settings. So the bomb cannot explode before the minimum and surely explodes by the maximum: the fuse only shows that range, never the real time left, and the hidden timer stays a surprise. A ticking sound based on the same range was tried and removed: it follows the longest possible turn, so it could sound calm one second before the blast.
+- *An abrupt end of game:* right after `game.over`, the server sends the room without a game, which jumped straight to the waiting room. The last board is now kept for a few seconds for the victory moment.
+- *Confetti and the fuse:* drawing the fuse on every frame without React re-renders, and starting each confetti piece above the board so none shows before it falls.
 
 ### mlorenzo
 
@@ -734,6 +752,8 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 - Avatars are stored on the server's disk (`MEDIA_DIR`, the `media` volume with Docker). Animated GIFs keep only their first frame.
 - Uploads are not rate limited yet.
 - Games are not saved yet: the result is shown at the end, but there is no match history or stats (module #9).
+- Someone who joins or reconnects in the middle of a turn does not know when it started: for that turn only, their fuse speeds up later than it should.
+- Browsers only play sound after a click or a key press on the page, so the sounds start after the first interaction.
 - The Terms of Service page does not exist yet, so the footer only links to the Privacy Policy.
 - In development without Docker, the frontend calls the backend directly (`http://localhost:8000`, with CORS enabled for the local frontend). With Docker, nginx serves the frontend and the API on a single origin.
 
@@ -812,4 +832,11 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 		- Game screen wired to the real events: turns, live typing, accepted and rejected words, explosions, eliminations
 		- Game over screen with the winner and the ranking, then back to the waiting room
 		- Fake data removed; full games played locally with 2 and 3 players
+		- Spectator mode in the interface: watch buttons in the lobby, spectator badge, spectators in the room header; tested with three accounts
+		- Moves list scrolls inside the side column instead of stretching the game board
+		- Lobby: example turn played once, live player count, "New room" card; two-column login and register pages
+		- The fuse speeds up, turns red and shakes once the bomb can explode (from the room's public min and max turn duration)
+		- Victory moment at the end of a game: victory card, confetti, ranking rows arriving one by one
+		- Game sounds generated with the Web Audio API, with a mute button
+		- Logout button fits on small phones
 ```

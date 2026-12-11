@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import DemoRound from "../components/game/DemoRound";
 import { ArrowRightIcon, EyeIcon, Heart, PlusIcon, UsersIcon } from "../components/icons";
 import { useOnConnect, useSocket, useSocketEvent } from "../context/SocketContext";
 import { DIFFICULTY_LABEL, socketErrorMessage } from "../lib/labels";
@@ -57,6 +58,10 @@ export default function LobbyPage() {
             À chaque tour, une syllabe. Tape vite un mot qui la contient. Trop lent, tu perds une vie.
             Le dernier en vie gagne.
           </p>
+          {/* Too wide for a phone: the text above already explains the game */}
+          <div className="mt-10 hidden sm:block">
+            <DemoRound />
+          </div>
         </div>
 
         <div className={`${ui.panel} flex flex-col gap-6`}>
@@ -112,6 +117,8 @@ export default function LobbyPage() {
               </p>
             )}
           </form>
+
+          {rooms?.length > 0 && <LiveCount rooms={rooms} />}
         </div>
       </section>
 
@@ -129,17 +136,52 @@ export default function LobbyPage() {
           <p className={`${ui.panel} text-center text-muted`} aria-live="polite">
             {status === "open" ? "Chargement des rooms..." : "Connexion au serveur..."}
           </p>
-        ) : rooms.length === 0 ? (
-          <p className={`${ui.panel} text-center text-muted`}>Aucune room publique pour l'instant. Crée la tienne !</p>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
             {rooms.map((room) => (
               <RoomCard key={room.room_id} room={room} />
             ))}
+            <NewRoomCard empty={rooms.length === 0} onCreate={onCreate} disabled={creating || status !== "open"} />
           </ul>
         )}
       </section>
     </div>
+  );
+}
+
+// How many people are in the public rooms right now (from lobby.rooms).
+function LiveCount({ rooms }) {
+  const people = rooms.reduce((sum, room) => sum + room.players + room.spectators, 0);
+  return (
+    <p className="flex items-center gap-2.5 border-t-2 border-line pt-5 text-sm text-muted">
+      <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden="true" />
+      <span>
+        <span className="font-medium text-fg tabular-nums">{people}</span> joueur{people > 1 ? "s" : ""} dans{" "}
+        <span className="font-medium text-fg tabular-nums">{rooms.length}</span> room{rooms.length > 1 ? "s" : ""}{" "}
+        publique{rooms.length > 1 ? "s" : ""}
+      </span>
+    </p>
+  );
+}
+
+// Last card of the list: creates a room. Alone (no public room), it takes the
+// whole row and says so.
+function NewRoomCard({ empty, onCreate, disabled }) {
+  return (
+    <li className={empty ? "sm:col-span-2" : ""}>
+      <button
+        type="button"
+        onClick={onCreate}
+        disabled={disabled}
+        className="flex size-full min-h-44 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line p-5 text-muted transition hover:border-primary hover:text-fg disabled:pointer-events-none disabled:opacity-50"
+      >
+        <span className="flex size-12 items-center justify-center rounded-full bg-raised text-lilac">
+          <PlusIcon size={22} />
+        </span>
+        <span className="font-display text-lg">{empty ? "Aucune room publique" : "Nouvelle room"}</span>
+        <span className="text-sm">{empty ? "Crée la première, les autres te rejoindront ici." : "Lance la tienne, elle apparaîtra ici."}</span>
+      </button>
+    </li>
   );
 }
 
@@ -193,13 +235,26 @@ function RoomCard({ room }) {
             {room.spectators}
           </span>
         )}
-        <Link
-          to={watchOnly ? `${roomPath(room.room_id)}?as=spectator` : roomPath(room.room_id)}
-          className={`${ui.buttonSmall} ml-auto`}
-        >
-          {watchOnly ? "Regarder" : "Rejoindre"}
-          <ArrowRightIcon size={16} />
-        </Link>
+        <div className="ml-auto flex gap-2">
+          {/* An open room can also be watched without playing */}
+          {!watchOnly && (
+            <Link
+              to={`${roomPath(room.room_id)}?as=spectator`}
+              className={ui.buttonSmall}
+              aria-label={`Regarder la room ${room.room_id}`}
+              title="Regarder"
+            >
+              <EyeIcon size={16} />
+            </Link>
+          )}
+          <Link
+            to={watchOnly ? `${roomPath(room.room_id)}?as=spectator` : roomPath(room.room_id)}
+            className={ui.buttonSmall}
+          >
+            {watchOnly ? "Regarder" : "Rejoindre"}
+            <ArrowRightIcon size={16} />
+          </Link>
+        </div>
       </div>
     </li>
   );
