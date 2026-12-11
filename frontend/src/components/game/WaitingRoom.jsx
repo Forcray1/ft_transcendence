@@ -95,7 +95,7 @@ function GameResult({ result, memberOf, meId }) {
   const iWon = result.winner === meId;
 
   return (
-    <section className="rounded-2xl border-2 border-fuse/40 bg-ink-deep p-5">
+    <section className="animate-rise rounded-2xl border-2 border-fuse/40 bg-ink-deep p-5 motion-reduce:animate-none">
       <p className="text-sm font-medium tracking-[0.2em] text-fuse uppercase">Partie terminée</p>
       <div className="mt-4 flex items-center gap-4">
         <Avatar
@@ -110,7 +110,12 @@ function GameResult({ result, memberOf, meId }) {
       </div>
       <ol className="mt-5 flex flex-col gap-2">
         {result.ranking.map((playerId, index) => (
-          <li key={playerId} className="flex items-center gap-3 text-sm">
+          <li
+            key={playerId}
+            // The rows arrive one after the other, after the card itself.
+            className="flex animate-rise items-center gap-3 text-sm motion-reduce:animate-none"
+            style={{ animationDelay: `${200 + index * 90}ms` }}
+          >
             <span className="w-6 font-display text-lilac">{index + 1}</span>
             <span className={`flex-1 truncate ${playerId === meId ? "font-bold" : ""}`}>
               {memberOf(playerId).display_name}

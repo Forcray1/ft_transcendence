@@ -1,4 +1,4 @@
-import { useReducer } from "react";
+import { useCallback, useEffect, useReducer } from "react";
 import { useOnConnect, useSocket, useSocketEvent } from "../context/SocketContext";
 
 // Live state of one room, built from the server's messages (docs/protocol.md,
@@ -7,6 +7,9 @@ import { useOnConnect, useSocket, useSocketEvent } from "../context/SocketContex
 // only keeps what it said.
 
 const FEED_SIZE = 30;
+// After game.over, the final board stays on screen this long (the victory
+// moment) before the waiting room. The players can skip it.
+const FINALE_MS = 4000;
 
 const initialState = {
   room: null, // payload of the last room.state for this room
@@ -14,7 +17,10 @@ const initialState = {
   closed: false, // room.closed received
   feed: [], // last game events, newest first: { key, kind, player, text, reason }
   typing: {}, // player id -> what they are typing (game.typing)
+  rejections: {}, // player id -> { word, reason } of their last refused word, this turn
+  usedWords: [], // words accepted in this game since we are here, newest first
   lastResult: null, // payload of the last game.over, shown until the next game
+  finale: null, // the finished game, drawn a few seconds after game.over: { ...game, winner, finished: true }
   explosions: 0, // counts game.explosion, to replay the bomb animation
   nextKey: 1,
 };
@@ -52,6 +58,8 @@ function reducer(state, { type, payload }) {
         joinError: null,
         closed: false,
         feed: joinedRunningGame ? [] : state.feed,
+        usedWords: joinedRunningGame ? [] : state.usedWords,
+        rejections: joinedRunningGame ? {} : state.rejections,
       };
     }
     case "join_failed":
@@ -60,27 +68,49 @@ function reducer(state, { type, payload }) {
       return { ...state, closed: true };
 
     case "game.started":
-      return { ...state, room: { ...room, game: payload }, feed: [], typing: {}, lastResult: null };
+      return {
+        ...state,
+        room: { ...room, game: payload },
+        feed: [],
+        typing: {},
+        rejections: {},
+        usedWords: [],
+        lastResult: null,
+        finale: null,
+      };
     case "game.turn":
       return {
         ...state,
         room: { ...room, game: { ...room.game, current_player: payload.player, syllable: payload.syllable } },
         typing: {},
+        rejections: {},
       };
-    case "game.typing":
-      return { ...state, typing: { ...state.typing, [payload.player]: payload.text } };
+    case "game.typing": {
+      // Typing again: their last refusal no longer applies.
+      const { [payload.player]: _done, ...rejections } = state.rejections;
+      return { ...state, typing: { ...state.typing, [payload.player]: payload.text }, rejections };
+    }
     case "game.word_accepted": {
       const next = updatePlayer(room, payload.player, (p) => ({ words: p.words + 1 }));
       next.game.used_words += 1;
-      return addFeed({ ...state, room: next }, { kind: "accepted", player: payload.player, text: payload.word });
+      return addFeed(
+        { ...state, room: next, usedWords: [payload.word, ...state.usedWords] },
+        // The syllable it was played on, to highlight it in the word.
+        { kind: "accepted", player: payload.player, text: payload.word, syllable: room.game.syllable },
+      );
     }
     case "game.word_rejected":
-      return addFeed(state, {
-        kind: "rejected",
-        player: payload.player,
-        text: payload.word,
-        reason: payload.reason,
-      });
+      return addFeed(
+        {
+          ...state,
+          // key: a new one per refusal, to replay the shake under the seat.
+          rejections: {
+            ...state.rejections,
+            [payload.player]: { word: payload.word, reason: payload.reason, key: state.nextKey },
+          },
+        },
+        { kind: "rejected", player: payload.player, text: payload.word, reason: payload.reason },
+      );
     case "game.explosion": {
       const next = updatePlayer(room, payload.player, () => ({ lives: payload.lives }));
       return addFeed(
@@ -93,8 +123,16 @@ function reducer(state, { type, payload }) {
       return addFeed({ ...state, room: next }, { kind: "eliminated", player: payload.player, reason: payload.reason });
     }
     case "game.over":
-      // The room.state that follows sets game to null (back to the waiting room).
-      return { ...state, lastResult: payload };
+      // The room.state that follows sets game to null (back to the waiting
+      // room): keep the final board for the victory moment.
+      return {
+        ...state,
+        lastResult: payload,
+        finale: { ...room.game, players: payload.players, current_player: null, winner: payload.winner, finished: true },
+        typing: {},
+      };
+    case "finale_end":
+      return { ...state, finale: null };
     default:
       return state;
   }
@@ -135,5 +173,13 @@ export function useRoom(roomId, role) {
     useSocketEvent(type, (payload) => dispatch({ type, payload }));
   }
 
-  return state;
+  // The victory moment ends by itself.
+  const endFinale = useCallback(() => dispatch({ type: "finale_end" }), []);
+  useEffect(() => {
+    if (!state.finale) return undefined;
+    const timer = setTimeout(endFinale, FINALE_MS);
+    return () => clearTimeout(timer);
+  }, [state.finale, endFinale]);
+
+  return { ...state, endFinale };
 }
