@@ -16,7 +16,9 @@
 - Logging out (`POST /api/auth/logout`) also closes the user's socket with **4401**, so an open
   tab stops receiving their messages at once.
 - Origin check: a browser connecting from another site is closed with code **4403**
-  (only this site, and the Vite dev server in development, may open a socket).
+  (only this site, and the Vite dev server in development, may open a socket). "This site" is
+  the list `ALLOWED_ORIGINS` (the server: `https://transcendance.codeky.fr`); when it is empty,
+  the page must have the host of the request.
 - A user is identified everywhere by their **user id**, a random UUID sent as a string
   (`"5279ed31-2ad7-4b65-9844-dd13a0768807"`). The examples below show short numbers for readability. Display names and avatars
   come from `room.state` (see below), so game events only carry ids.

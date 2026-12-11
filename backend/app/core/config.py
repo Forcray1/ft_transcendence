@@ -21,6 +21,11 @@ def _list(name: str, default: list[str]) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
+def normalize_origin(value: str) -> str:
+    """`HTTPS://Site.example/` and `https://site.example` are one origin."""
+    return value.strip().rstrip("/").lower()
+
+
 # "development" (local, default) or "production" (Docker).
 APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
 IS_PRODUCTION = APP_ENV == "production"
@@ -45,6 +50,13 @@ CORS_ORIGINS = _list(
     "CORS_ORIGINS",
     [] if IS_PRODUCTION else ["http://localhost:5173", "http://127.0.0.1:5173"],
 )
+
+# Origins the site is served from (scheme://host[:port], as a browser sends
+# them in Origin). A browser WebSocket from any other page is refused (4403).
+# Empty: the Origin must have the host of the request instead, which relies
+# on the reverse proxy forwarding the public Host. Local runs can leave it
+# empty; the server sets its public domain.
+ALLOWED_ORIGINS = [normalize_origin(origin) for origin in _list("ALLOWED_ORIGINS", [])]
 
 # Interactive API documentation, under /api so nginx serves it too.
 API_DOCS = _bool("API_DOCS", default=True)

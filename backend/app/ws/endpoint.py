@@ -1,8 +1,9 @@
 """
 The WebSocket entry point: wss://<host>/ws (docs/protocol.md, section 1).
 
-1. The Origin of a browser must be this site (or a CORS_ORIGINS entry in
-   development), so another site cannot open a socket with the user's
+1. The Origin of a browser must be an ALLOWED_ORIGINS entry (or, when that
+   list is empty, have the host of the request), or a CORS_ORIGINS entry in
+   development, so another site cannot open a socket with the user's
    cookie. Otherwise: close 4403.
 2. The session cookie must belong to a user. Otherwise: close 4401.
 3. Then every text frame is one message, handled by ws_router, with the
@@ -62,13 +63,22 @@ def origin_allowed(websocket: WebSocket) -> bool:
     """
     Browsers always send Origin with a WebSocket handshake; other clients
     (tests, scripts) may not, and still need the session cookie.
-    The port is ignored: nginx forwards the Host without it.
+
+    With ALLOWED_ORIGINS set, only its entries (and CORS_ORIGINS) are
+    accepted, whatever Host the proxy forwards. Without it, the Origin must
+    have the host of the request; the port is ignored there, because nginx
+    forwards the Host without it.
     """
     origin = websocket.headers.get("origin")
     if origin is None:
         return True
-    if origin in config.CORS_ORIGINS:
+    normalized = config.normalize_origin(origin)
+    if normalized in config.ALLOWED_ORIGINS:
         return True
+    if normalized in (config.normalize_origin(o) for o in config.CORS_ORIGINS):
+        return True
+    if config.ALLOWED_ORIGINS:
+        return False
     return _hostname(origin) is not None and _hostname(origin) == _hostname(
         websocket.headers.get("host")
     )

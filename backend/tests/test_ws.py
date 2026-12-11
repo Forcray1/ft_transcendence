@@ -110,6 +110,23 @@ def test_same_origin_is_accepted(client):
         assert ws.receive_json()["type"] == "system.pong"
 
 
+def test_allowed_origins_ignore_the_forwarded_host(client, monkeypatch):
+    # Behind a proxy that forwards another Host, the listed origin still works.
+    monkeypatch.setattr(config, "ALLOWED_ORIGINS", ["https://transcendance.example"])
+    token = session_cookie(client, "alice")
+    with connect(client, token, origin="HTTPS://Transcendance.example/") as ws:
+        send(ws, "system.ping")
+        assert ws.receive_json()["type"] == "system.pong"
+
+
+def test_allowed_origins_replace_the_same_host_rule(client, monkeypatch):
+    # With a list, an Origin matching only the Host is refused.
+    monkeypatch.setattr(config, "ALLOWED_ORIGINS", ["https://transcendance.example"])
+    token = session_cookie(client, "alice")
+    with connect(client, token, origin="https://testserver") as ws:
+        assert close_code(ws) == protocol.CLOSE_FORBIDDEN_ORIGIN
+
+
 def test_logout_closes_the_socket_with_4401(client):
     token = session_cookie(client, "alice")
     with connect(client, token) as ws:

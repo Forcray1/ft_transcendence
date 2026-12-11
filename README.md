@@ -43,6 +43,7 @@ All settings live in a `.env` file at the repository root. It is never committed
 | `BIND_ADDRESS` | Address the published ports listen on. `127.0.0.1` behind a reverse proxy (the server) | `0.0.0.0` |
 | `TRUSTED_PROXIES` | Address range of the reverse proxy whose `X-Forwarded-For` gives the real client IP for the rate limits. Keep the default when nginx is reached directly; the server uses `0.0.0.0/0`, safe there because only its Caddy can reach the port | `127.0.0.1/32` |
 | `MEDIA_DIR` | Local run only: folder for uploaded avatars. Docker uses a volume. | `./media` |
+| `ALLOWED_ORIGINS` | Comma-separated origins the site is served from (`scheme://host[:port]`); only their pages may open the WebSocket. Empty: the page must have the host of the request. The server uses `https://transcendance.codeky.fr` | empty |
 | `CORS_ORIGINS` | Optional, comma-separated origins allowed to call the API with cookies | the Vite dev server in development, none in production |
 | `API_DOCS` | Optional, `false` hides the interactive API documentation | `true` |
 
