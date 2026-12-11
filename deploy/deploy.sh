@@ -78,6 +78,9 @@ ensure_env BIND_ADDRESS 127.0.0.1
 # Only Caddy can reach nginx (127.0.0.1), so its X-Forwarded-For header is
 # trusted for the real client IP (rate limits per client, not per proxy).
 ensure_env TRUSTED_PROXIES 0.0.0.0/0
+# Only pages of the public domain may open the WebSocket, whatever Host the
+# proxy forwards.
+ensure_env ALLOWED_ORIGINS https://transcendance.codeky.fr
 
 # 3. Build and restart. Data stays in the Docker volumes.
 log "building and starting the containers"

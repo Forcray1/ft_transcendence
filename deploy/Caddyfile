@@ -8,6 +8,9 @@ transcendance.codeky.fr {
 	encode gzip zstd
 
 	reverse_proxy https://127.0.0.1:8443 {
+		# With an https upstream Caddy sends the upstream address as Host;
+		# keep the public domain so the backend's Origin check matches it.
+		header_up Host {host}
 		transport http {
 			tls_insecure_skip_verify
 		}
@@ -26,6 +29,7 @@ api.transcendance.codeky.fr {
 	@api path /api/* /ws
 	handle @api {
 		reverse_proxy https://127.0.0.1:8443 {
+			header_up Host {host}
 			transport http {
 				tls_insecure_skip_verify
 			}
