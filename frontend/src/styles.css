@@ -39,6 +39,10 @@
   --animate-fuse-glow: fuse-glow 0.7s ease-in-out infinite alternate;
   /* The bomb exploded: one quick shake. */
   --animate-boom: boom 0.5s ease-out;
+  /* A life lost: the full heart grows and fades away over the empty one. */
+  --animate-heart-pop: heart-pop 0.6s ease-out both;
+  /* A word was refused: a short shake from side to side. */
+  --animate-shake: shake 0.35s ease-in-out;
   /* Victory card: pops in with a small bounce, once the last explosion is seen. */
   --animate-pop: pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 0.7s both;
   /* Content arriving on screen (game result, ranking rows). */
@@ -46,6 +50,30 @@
   /* One confetti piece; its duration, delay, drift and spin are set per piece. */
   --animate-confetti: confetti 2s ease-in both;
 
+  @keyframes heart-pop {
+    from {
+      opacity: 1;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(2.4);
+    }
+  }
+  @keyframes shake {
+    20% {
+      transform: translateX(-5px);
+    }
+    40% {
+      transform: translateX(5px);
+    }
+    60% {
+      transform: translateX(-3px);
+    }
+    80% {
+      transform: translateX(3px);
+    }
+  }
   @keyframes pop {
     from {
       opacity: 0;

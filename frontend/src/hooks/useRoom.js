@@ -17,6 +17,8 @@ const initialState = {
   closed: false, // room.closed received
   feed: [], // last game events, newest first: { key, kind, player, text, reason }
   typing: {}, // player id -> what they are typing (game.typing)
+  rejections: {}, // player id -> { word, reason } of their last refused word, this turn
+  usedWords: [], // words accepted in this game since we are here, newest first
   lastResult: null, // payload of the last game.over, shown until the next game
   finale: null, // the finished game, drawn a few seconds after game.over: { ...game, winner, finished: true }
   explosions: 0, // counts game.explosion, to replay the bomb animation
@@ -56,6 +58,8 @@ function reducer(state, { type, payload }) {
         joinError: null,
         closed: false,
         feed: joinedRunningGame ? [] : state.feed,
+        usedWords: joinedRunningGame ? [] : state.usedWords,
+        rejections: joinedRunningGame ? {} : state.rejections,
       };
     }
     case "join_failed":
@@ -64,27 +68,49 @@ function reducer(state, { type, payload }) {
       return { ...state, closed: true };
 
     case "game.started":
-      return { ...state, room: { ...room, game: payload }, feed: [], typing: {}, lastResult: null, finale: null };
+      return {
+        ...state,
+        room: { ...room, game: payload },
+        feed: [],
+        typing: {},
+        rejections: {},
+        usedWords: [],
+        lastResult: null,
+        finale: null,
+      };
     case "game.turn":
       return {
         ...state,
         room: { ...room, game: { ...room.game, current_player: payload.player, syllable: payload.syllable } },
         typing: {},
+        rejections: {},
       };
-    case "game.typing":
-      return { ...state, typing: { ...state.typing, [payload.player]: payload.text } };
+    case "game.typing": {
+      // Typing again: their last refusal no longer applies.
+      const { [payload.player]: _done, ...rejections } = state.rejections;
+      return { ...state, typing: { ...state.typing, [payload.player]: payload.text }, rejections };
+    }
     case "game.word_accepted": {
       const next = updatePlayer(room, payload.player, (p) => ({ words: p.words + 1 }));
       next.game.used_words += 1;
-      return addFeed({ ...state, room: next }, { kind: "accepted", player: payload.player, text: payload.word });
+      return addFeed(
+        { ...state, room: next, usedWords: [payload.word, ...state.usedWords] },
+        // The syllable it was played on, to highlight it in the word.
+        { kind: "accepted", player: payload.player, text: payload.word, syllable: room.game.syllable },
+      );
     }
     case "game.word_rejected":
-      return addFeed(state, {
-        kind: "rejected",
-        player: payload.player,
-        text: payload.word,
-        reason: payload.reason,
-      });
+      return addFeed(
+        {
+          ...state,
+          // key: a new one per refusal, to replay the shake under the seat.
+          rejections: {
+            ...state.rejections,
+            [payload.player]: { word: payload.word, reason: payload.reason, key: state.nextKey },
+          },
+        },
+        { kind: "rejected", player: payload.player, text: payload.word, reason: payload.reason },
+      );
     case "game.explosion": {
       const next = updatePlayer(room, payload.player, () => ({ lives: payload.lives }));
       return addFeed(

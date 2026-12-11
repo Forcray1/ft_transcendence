@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Avatar from "../components/Avatar";
 import GameBoard from "../components/game/GameBoard";
+import SyllableMatch from "../components/game/SyllableMatch";
 import RoomSettings from "../components/game/RoomSettings";
 import WaitingRoom from "../components/game/WaitingRoom";
 import { DoorIcon, EyeIcon, Heart, LinkIcon, SoundOffIcon, SoundOnIcon } from "../components/icons";
@@ -26,7 +27,19 @@ export default function RoomPage() {
   const roomId = normalizeRoomCode(code);
   const role = searchParams.get("as") === "spectator" ? "spectator" : "player";
 
-  const { room, joinError, closed, feed, typing, lastResult, explosions, finale, endFinale } = useRoom(roomId, role);
+  const {
+    room,
+    joinError,
+    closed,
+    feed,
+    typing,
+    rejections,
+    usedWords,
+    lastResult,
+    explosions,
+    finale,
+    endFinale,
+  } = useRoom(roomId, role);
   const [actionError, setActionError] = useState(null);
   const [muted, setMuted] = useMuted();
   useGameSounds(user.id);
@@ -149,6 +162,8 @@ export default function RoomPage() {
             memberOf={memberOf}
             meId={user.id}
             typing={typing}
+            rejections={rejections}
+            usedWords={usedWords}
             explosions={explosions}
           />
         ) : (
@@ -261,7 +276,13 @@ function Feed({ feed, memberOf }) {
           {feed.map((item) => (
             <li key={item.key} className="flex items-baseline gap-2">
               <span className="shrink-0 font-medium">{memberOf(item.player).display_name}</span>
-              <span className={`truncate ${FEED_STYLE[item.kind]}`}>{feedText(item)}</span>
+              <span className={`truncate ${FEED_STYLE[item.kind]}`}>
+                {item.kind === "accepted" ? (
+                  <SyllableMatch text={item.text} syllable={item.syllable} className="bg-success/20" />
+                ) : (
+                  feedText(item)
+                )}
+              </span>
               {item.kind === "rejected" && (
                 <span className="shrink-0 text-xs text-muted">{REJECT_REASON[item.reason]}</span>
               )}

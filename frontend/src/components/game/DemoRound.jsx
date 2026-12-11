@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Bomb from "./Bomb";
+import SyllableMatch from "./SyllableMatch";
 
 // The example turns played: the syllable, then a word that contains it.
 // Played once only, then it stops on the last word: a loop on a page where
@@ -61,7 +62,7 @@ export default function DemoRound() {
             done ? "border-success bg-success/10 text-success" : "border-line bg-ink-deep text-fg"
           }`}
         >
-          {shown}
+          <SyllableMatch text={shown} syllable={syllable} className={done ? "bg-success/25" : "bg-fuse/25"} />
           {!done && <span className="ml-0.5 h-6 w-0.5 animate-fuse-glow bg-lilac" />}
         </p>
       </div>
