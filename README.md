@@ -495,6 +495,7 @@ Design choices:
 | Game screen | Players seated around the syllable, with their lives, the current player highlighted, what they type shown live, eliminated and offline players marked; a burning fuse without countdown (the turn duration is hidden) that speeds up, turns red and shakes once the bomb can explode; a needle in the bomb that turns toward the current player; the syllable highlighted in what is typed and in the last moves (accents ignored, like the server); a refused word's reason shown under the player's seat for everyone; the word input, which flashes green or shakes red on Enter; a heart that bursts when a life is lost; the list of words already played, the players' scores, the last moves and an invite link. Before and between games: a waiting room (members, host, player or spectator, settings editable by the host, start button) and the result of the last game with its ranking. The end of a game stays on the board for a few seconds: victory card, winner highlighted, confetti, then the waiting room (skippable). Everything comes from the server's WebSocket events. | elsahin |
 | Spectator mode | Watch a room from the lobby or switch to "Watch" in the waiting room. Spectators see the game live (syllable, typing, words, lives) with a "Spectator mode" badge and no word input; the room header shows who is watching. The server refuses any word they send. | elsahin |
 | Game sounds | Arcade sounds generated in the browser: game start, your turn, word accepted or refused, explosion, elimination, victory and defeat. A sound button in the room turns them off, and the choice is remembered. Sound only repeats what the screen shows. | elsahin |
+| Friends | Search players by name, send, accept, decline or cancel friend requests, remove a friend (also from their profile). Friends are listed online first, with "En ligne" or when they were last seen; their status changes live (`presence.update`). The number of requests received shows on the "Amis" link of the navigation bar, and the lobby lists the friends online. | mlorenzo (server, first version of the page), elsahin (interface) |
 | Login and register pages | On wide screens, the game's logo, tagline and example turn next to the form; on phones, only the logo above the form. | elsahin |
 | French interface | Every page is in French, including the Privacy Policy. API errors (in English) are shown in French from their error code, and an unreachable server gives a clear message. | elsahin |
 | No console errors | Every page was checked in a browser with no error or warning in the console. | elsahin |
@@ -682,6 +683,7 @@ The interface (lobby, waiting room, game, game over) is connected to it (elsahin
 - Lobby and room wired to the server: live public room list, room creation, waiting room with the host's settings, the game from the real events, the game over screen with the ranking.
 - Spectator mode in the interface: watch buttons in the lobby, Play / Watch switch, spectator badge and no word input during the game, spectators shown in the room header.
 - Game feel: the fuse speeds up, turns red and shakes once the bomb can explode; a needle pointing to the current player; the syllable highlighted in typed and played words (`components/game/SyllableMatch.jsx`); refused words explained under the seat for everyone; feedback on the word input; a heart that bursts on a lost life; the words already played; a victory moment at the end of a game (victory card, confetti, ranking arriving row by row); game sounds generated with the Web Audio API, with a mute button.
+- Friends interface: page restyled to the design system (`components/UserRow.jsx`), one shared state for the friends and requests (`context/FriendsContext.jsx`) kept live by `presence.update`, a badge with the requests received on the navigation bar, the friends online in the lobby, "last seen" in words.
 - Fuller pages: an example turn that plays once on the lobby and the login pages, live player count, a "New room" card, two-column login and register pages.
 - French interface: every page translated, API error codes shown as French messages, clear message when the server cannot be reached.
 - Console cleaned: no error or warning on any page (React Router v7 flags enabled).
@@ -833,10 +835,6 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 		- Game screen wired to the real events: turns, live typing, accepted and rejected words, explosions, eliminations
 		- Game over screen with the winner and the ranking, then back to the waiting room
 		- Fake data removed; full games played locally with 2 and 3 players
-<<<<<<< HEAD
-	mlorenzo:
-		- friend system
-=======
 		- Spectator mode in the interface: watch buttons in the lobby, spectator badge, spectators in the room header; tested with three accounts
 		- Moves list scrolls inside the side column instead of stretching the game board
 		- Lobby: example turn played once, live player count, "New room" card; two-column login and register pages
@@ -844,5 +842,14 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 		- Victory moment at the end of a game: victory card, confetti, ranking rows arriving one by one
 		- Game sounds generated with the Web Audio API, with a mute button
 		- Logout button fits on small phones
->>>>>>> 838b0bbb156b1042d9ed5e31a2e3fa4edf084990
+		- Game screen: needle toward the current player, syllable highlighted, refused words explained to everyone, input feedback, heart that bursts, words already played
+	mlorenzo:
+		- friend system
+12/12/2026:
+	elsahin:
+		- README merge conflict fixed (both timelines kept)
+		- Friends page moved to the design system, wording with "tu" like the rest of the site
+		- Shared friends state: loaded once, online status updated live, reloaded on reconnection
+		- Badge with the friend requests received on the "Amis" link; friends online in the lobby
+		- Navigation bar fits on 360 px phones with the new "Amis" link
 ```

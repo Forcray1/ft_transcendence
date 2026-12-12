@@ -6,16 +6,19 @@ import {
   removeFriend,
   sendRequest,
 } from "../api/friends";
+import { useFriends } from "../context/FriendsContext";
 import * as ui from "../lib/ui";
+import { CheckIcon, PlusIcon } from "./icons";
 
-// Le bouton ami d'une page de profil. Ce qu'il affiche dépend de la relation
-// entre l'utilisateur connecté et le propriétaire du profil :
+// The friend button of a profile page. What it shows depends on how the
+// logged-in user relates to the profile's owner:
 // "self" | "none" | "request_sent" | "request_received" | "friends".
 export default function FriendButton({ userId }) {
   const [relationship, setRelationship] = useState(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState(null);
+  const { reload } = useFriends();
 
   useEffect(() => {
     let cancelled = false;
@@ -34,13 +37,15 @@ export default function FriendButton({ userId }) {
     };
   }, [userId]);
 
-  // Lance une action qui retourne la nouvelle relation, avec indicateur de chargement et gestion d'erreur.
+  // Runs an action that returns the new relationship, then reloads the shared
+  // friend lists (navbar badge, lobby).
   async function run(action) {
     setBusy(true);
     setError(null);
     try {
       setRelationship(await action());
       setConfirming(false);
+      reload();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -65,9 +70,10 @@ export default function FriendButton({ userId }) {
   if (relationship === "self") return null;
 
   return (
-    <div className="friend-actions">
+    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
       {relationship === "none" && (
-        <button type="button" className={ui.buttonSecondary} onClick={add} disabled={busy}>
+        <button type="button" className={ui.button} onClick={add} disabled={busy}>
+          <PlusIcon />
           Ajouter en ami
         </button>
       )}
@@ -75,7 +81,7 @@ export default function FriendButton({ userId }) {
       {relationship === "request_sent" && (
         <>
           <span className={ui.muted}>Demande envoyée</span>
-          <button type="button" className={ui.buttonSecondary} onClick={cancel} disabled={busy}>
+          <button type="button" className={ui.buttonSmall} onClick={cancel} disabled={busy}>
             Annuler la demande
           </button>
         </>
@@ -83,7 +89,8 @@ export default function FriendButton({ userId }) {
 
       {relationship === "request_received" && (
         <>
-          <button type="button" className={ui.buttonSecondary} onClick={accept} disabled={busy}>
+          <button type="button" className={ui.button} onClick={accept} disabled={busy}>
+            <CheckIcon />
             Accepter la demande
           </button>
           <button type="button" className={ui.buttonSecondary} onClick={cancel} disabled={busy}>
@@ -94,10 +101,12 @@ export default function FriendButton({ userId }) {
 
       {relationship === "friends" && !confirming && (
         <>
-          <span className={ui.muted}>Vous êtes amis</span>
+          <span className="rounded-full bg-success/15 px-3 py-1 text-sm font-medium text-success">
+            Vous êtes amis
+          </span>
           <button
             type="button"
-            className={ui.buttonSecondary}
+            className={ui.buttonSmall}
             onClick={() => setConfirming(true)}
             disabled={busy}
           >
@@ -109,12 +118,12 @@ export default function FriendButton({ userId }) {
       {relationship === "friends" && confirming && (
         <>
           <span>Retirer cet ami ?</span>
-          <button type="button" className={ui.buttonSecondary} onClick={remove} disabled={busy}>
+          <button type="button" className={ui.buttonSmall} onClick={remove} disabled={busy}>
             Oui, retirer
           </button>
           <button
             type="button"
-            className={ui.buttonSecondary}
+            className={ui.buttonSmall}
             onClick={() => setConfirming(false)}
             disabled={busy}
           >

@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { acceptRequest, cancelRequest } from "../api/friends";
-import { profilePath } from "../api/users";
 import * as ui from "../lib/ui";
-import Avatar from "./Avatar";
+import { CheckIcon } from "./icons";
+import UserRow from "./UserRow";
 
-// Demandes reçues (accepter ou refuser) et demandes envoyées (annuler).
+// Requests received (accept or decline) and sent (cancel). Hidden when there are none.
 export default function FriendRequests({ requests, onChange }) {
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState(null);
@@ -27,68 +26,61 @@ export default function FriendRequests({ requests, onChange }) {
   if (incoming.length === 0 && outgoing.length === 0) return null;
 
   return (
-    <section>
-      <h2 className="mb-3 text-lg font-bold">Demandes d'amis</h2>
+    <section className="flex flex-col gap-6">
       {error && <p role="alert" className={ui.errorText}>{error}</p>}
 
       {incoming.length > 0 && (
-        <>
-          <h3 className="mb-2 font-medium text-muted">Reçues</h3>
-          <ul className="user-list">
+        <div className="flex flex-col gap-4">
+          <h2 className={`${ui.h2} flex items-center gap-3`}>
+            Demandes reçues
+            <span className="rounded-full bg-heart px-2.5 py-0.5 font-sans text-sm font-bold text-ink-deep tabular-nums">
+              {incoming.length}
+            </span>
+          </h2>
+          <ul className="flex flex-col gap-3">
             {incoming.map((item) => (
-              <li key={item.user.id}>
-                <Avatar src={item.user.avatar_url} name={item.user.display_name} size={40} />
-                <Link to={profilePath(item.user.display_name)} className={ui.link}>
-                  {item.user.display_name}
-                </Link>
-                <span className="spacer" />
-                <div className="row-actions">
-                  <button
-                    type="button"
-                    className={ui.buttonSecondary}
-                    onClick={() => run(item.user.id, acceptRequest)}
-                    disabled={busyId === item.user.id}
-                  >
-                    Accepter
-                  </button>
-                  <button
-                    type="button"
-                    className={ui.buttonSecondary}
-                    onClick={() => run(item.user.id, cancelRequest)}
-                    disabled={busyId === item.user.id}
-                  >
-                    Refuser
-                  </button>
-                </div>
-              </li>
+              <UserRow key={item.user.id} user={item.user} sub="veut être ton ami">
+                <button
+                  type="button"
+                  className={ui.buttonSmallPrimary}
+                  onClick={() => run(item.user.id, acceptRequest)}
+                  disabled={busyId === item.user.id}
+                >
+                  <CheckIcon size={16} />
+                  Accepter
+                </button>
+                <button
+                  type="button"
+                  className={ui.buttonSmall}
+                  onClick={() => run(item.user.id, cancelRequest)}
+                  disabled={busyId === item.user.id}
+                >
+                  Refuser
+                </button>
+              </UserRow>
             ))}
           </ul>
-        </>
+        </div>
       )}
 
       {outgoing.length > 0 && (
-        <>
-          <h3 className="mb-2 font-medium text-muted">Envoyées</h3>
-          <ul className="user-list">
+        <div className="flex flex-col gap-4">
+          <h2 className={ui.h2}>Demandes envoyées</h2>
+          <ul className="flex flex-col gap-3">
             {outgoing.map((item) => (
-              <li key={item.user.id}>
-                <Avatar src={item.user.avatar_url} name={item.user.display_name} size={40} />
-                <Link to={profilePath(item.user.display_name)} className={ui.link}>
-                  {item.user.display_name}
-                </Link>
-                <span className="spacer" />
+              <UserRow key={item.user.id} user={item.user} sub="En attente de réponse">
                 <button
                   type="button"
-                  className={ui.buttonSecondary}
+                  className={ui.buttonSmall}
                   onClick={() => run(item.user.id, cancelRequest)}
                   disabled={busyId === item.user.id}
                 >
                   Annuler
                 </button>
-              </li>
+              </UserRow>
             ))}
           </ul>
-        </>
+        </div>
       )}
     </section>
   );

@@ -31,6 +31,15 @@ export const buttonSmall =
   "shadow-[0_4px_0_var(--color-ink-deep)] hover:bg-raised " +
   "active:shadow-[0_1px_0_var(--color-ink-deep)]";
 
+// Smaller main action, for tight rows: Add, Accept...
+export const buttonSmallPrimary =
+  `${buttonBase} h-10 px-4 bg-primary text-sm font-medium text-white ` +
+  "shadow-[0_4px_0_var(--color-primary-deep)] hover:brightness-110 " +
+  "active:shadow-[0_1px_0_var(--color-primary-deep)]";
+
+// Section title inside a page (below the h1).
+export const h2 = "font-display text-xl text-fg";
+
 // Text inputs and textareas.
 export const input =
   "w-full rounded-xl border-2 border-line bg-ink-deep px-4 py-3 text-fg placeholder:text-muted " +

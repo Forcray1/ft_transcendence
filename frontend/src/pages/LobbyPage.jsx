@@ -2,6 +2,10 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import DemoRound from "../components/game/DemoRound";
 import { ArrowRightIcon, EyeIcon, Heart, PlusIcon, UsersIcon } from "../components/icons";
+import Avatar from "../components/Avatar";
+import { StatusDot } from "../components/UserRow";
+import { profilePath } from "../api/users";
+import { useFriends } from "../context/FriendsContext";
 import { useOnConnect, useSocket, useSocketEvent } from "../context/SocketContext";
 import { DIFFICULTY_LABEL, socketErrorMessage } from "../lib/labels";
 import { isRoomCode, normalizeRoomCode, roomPath } from "../lib/roomCode";
@@ -119,6 +123,7 @@ export default function LobbyPage() {
           </form>
 
           {rooms?.length > 0 && <LiveCount rooms={rooms} />}
+          <OnlineFriends />
         </div>
       </section>
 
@@ -161,6 +166,57 @@ function LiveCount({ rooms }) {
         publique{rooms.length > 1 ? "s" : ""}
       </span>
     </p>
+  );
+}
+
+const SHOWN_FRIENDS = 4;
+
+// The friends online right now (FriendsContext, kept live by presence.update).
+function OnlineFriends() {
+  const { friends } = useFriends();
+  if (friends === null) return null;
+  const online = friends.filter((friend) => friend.online);
+
+  let empty = null;
+  if (friends.length === 0) empty = "Ajoute des amis pour les voir ici quand ils sont en ligne.";
+  else if (online.length === 0) empty = "Aucun ami en ligne pour l'instant.";
+
+  return (
+    <div className="flex flex-col gap-3 border-t-2 border-line pt-5">
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="font-medium text-muted">
+          Amis en ligne{online.length > 0 && <span className="text-success tabular-nums"> · {online.length}</span>}
+        </span>
+        <Link to="/friends" className={ui.link}>
+          {friends.length === 0 ? "Ajouter" : "Voir tout"}
+        </Link>
+      </div>
+      {empty ? (
+        <p className="text-sm text-muted">{empty}</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {online.slice(0, SHOWN_FRIENDS).map((friend) => (
+            <li key={friend.id}>
+              <Link
+                to={profilePath(friend.display_name)}
+                className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-1.5 transition hover:bg-raised"
+              >
+                <span className="relative shrink-0">
+                  <Avatar src={friend.avatar_url} name={friend.display_name} size={32} className="size-8" />
+                  <StatusDot online small />
+                </span>
+                <span className="truncate font-medium">{friend.display_name}</span>
+              </Link>
+            </li>
+          ))}
+          {online.length > SHOWN_FRIENDS && (
+            <li className="pt-1 text-sm text-muted">
+              et {online.length - SHOWN_FRIENDS} autre{online.length - SHOWN_FRIENDS > 1 ? "s" : ""}
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
   );
 }
 

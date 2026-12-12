@@ -1,5 +1,6 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useFriends } from "../context/FriendsContext";
 import Avatar from "./Avatar";
 import { DoorIcon, LogoMark } from "./icons";
 import { profilePath } from "../api/users";
@@ -8,13 +9,15 @@ import * as ui from "../lib/ui";
 
 
 const navLink = ({ isActive }) =>
-  `rounded-lg px-3 py-2 text-sm font-medium transition ${
+  `rounded-lg px-2 py-2 text-sm font-medium transition sm:px-3 ${
     isActive ? "bg-raised text-fg" : "text-muted hover:text-fg"
   }`;
 
 export default function NavBar() {
   const { user, logout } = useAuth();
+  const { requests } = useFriends();
   const navigate = useNavigate();
+  const pending = requests.incoming.length;
 
   if (!user) return null;
 
@@ -26,17 +29,25 @@ export default function NavBar() {
   return (
     <header className="border-b-2 border-line bg-panel">
       <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-4 sm:px-6">
-        <Link to="/" className="mr-2 flex items-center gap-2.5 rounded-lg sm:mr-4">
+        <Link to="/" className="flex shrink-0 items-center gap-2.5 rounded-lg sm:mr-4">
           <LogoMark />
           <span className="hidden font-display text-lg sm:inline">{APP_NAME}</span>
         </Link>
 
-        <nav className="mr-auto flex items-center gap-1" aria-label="Navigation principale">
+        <nav className="mr-auto flex items-center sm:gap-1" aria-label="Navigation principale">
           <NavLink to="/" end className={navLink}>
             Jouer
           </NavLink>
           <NavLink to="/friends" className={navLink}>
-            Amis
+            <span className="relative">
+              Amis
+              {pending > 0 && (
+                <span className="absolute -top-2.5 -right-4 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-heart px-1 text-[11px] leading-none font-bold text-ink-deep tabular-nums ring-2 ring-panel">
+                  {pending > 9 ? "9+" : pending}
+                  <span className="sr-only"> demande{pending > 1 ? "s" : ""} d'ami</span>
+                </span>
+              )}
+            </span>
           </NavLink>
           <NavLink to="/settings/profile" className={navLink}>
             Paramètres

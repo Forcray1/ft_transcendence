@@ -64,6 +64,19 @@ export const PlusIcon = (props) => (
   </Icon>
 );
 
+export const SearchIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="M20 20l-4.2-4.2" />
+  </Icon>
+);
+
+export const CheckIcon = (props) => (
+  <Icon {...props}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </Icon>
+);
+
 export const ArrowRightIcon = (props) => (
   <Icon {...props}>
     <path d="M5 12h14M13 6l6 6-6 6" />

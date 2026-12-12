@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
+import { FriendsProvider } from "./context/FriendsContext";
 import { SocketProvider } from "./context/SocketContext";
 // Fonts of the design system, bundled with the app (no external font server).
 // Latin subset only: it covers French accents (é, è, ç, œ...).
@@ -19,7 +20,10 @@ createRoot(document.getElementById("root")).render(
       <AuthProvider>
         {/* Inside AuthProvider: the socket opens when a user is logged in */}
         <SocketProvider>
-          <App />
+          {/* Inside SocketProvider: friends' online status comes from the socket */}
+          <FriendsProvider>
+            <App />
+          </FriendsProvider>
         </SocketProvider>
       </AuthProvider>
     </BrowserRouter>
