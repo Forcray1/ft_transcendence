@@ -493,6 +493,7 @@ Design choices:
 | Responsive layout and navigation | Navigation bar with the logo, Play and Settings links, the current user and logout; a footer stuck to the bottom; every page usable on a phone. | elsahin |
 | Lobby | Home page after login: create a room, join one with its 6-character code (checked in the browser), and the list of public rooms with their status (open, in game, full), players, host, lives, difficulty and spectators. The list updates live from the server (`lobby.subscribe`), with the number of people in public rooms; an eye button watches any room as a spectator, and a last "New room" card creates one. A short example turn plays once next to the title to show how the game works. | elsahin |
 | Game screen | Players seated around the syllable, with their lives, the current player highlighted, what they type shown live, eliminated and offline players marked; a burning fuse without countdown (the turn duration is hidden) that speeds up, turns red and shakes once the bomb can explode; a needle in the bomb that turns toward the current player; the syllable highlighted in what is typed and in the last moves (accents ignored, like the server); a refused word's reason shown under the player's seat for everyone; the word input, which flashes green or shakes red on Enter; a heart that bursts when a life is lost; the list of words already played, the players' scores, the last moves and an invite link. Before and between games: a waiting room (members, host, player or spectator, settings editable by the host, start button) and the result of the last game with its ranking. The end of a game stays on the board for a few seconds: victory card, winner highlighted, confetti, then the waiting room (skippable). Everything comes from the server's WebSocket events. | elsahin |
+| Statistics and match history | Every finished game is saved. A player's profile shows their games played, wins with the win rate, words found and best game, then their last games: result, words found, when, duration, difficulty and players; each game opens on its full ranking. | elsahin |
 | Spectator mode | Watch a room from the lobby or switch to "Watch" in the waiting room. Spectators see the game live (syllable, typing, words, lives) with a "Spectator mode" badge and no word input; the room header shows who is watching. The server refuses any word they send. | elsahin |
 | Game sounds | Arcade sounds generated in the browser: game start, your turn, word accepted or refused, explosion, elimination, victory and defeat. A sound button in the room turns them off, and the choice is remembered. Sound only repeats what the screen shows. | elsahin |
 | Friends | Search players by name, send, accept, decline or cancel friend requests, remove a friend (also from their profile). Friends are listed online first, with "En ligne" or when they were last seen; their status changes live (`presence.update`). The number of requests received shows on the "Amis" link of the navigation bar, and the lobby lists the friends online. | mlorenzo (server, first version of the page), elsahin (interface) |
@@ -515,8 +516,8 @@ Design choices:
 | 5 | Multiplayer 3+ | Major | 2 | avauclai |
 | 6 | Remote players + reconnection | Major | 2 | avauclai |
 | 7 | Game customization | Minor | 1 | avauclai |
-| 8 | Spectator mode | Minor | 1 | |
-| 9 | Game stats + match history | Minor | 1 | |
+| 8 | Spectator mode | Minor | 1 | elsahin |
+| 9 | Game stats + match history | Minor | 1 | elsahin |
 | 10 | Gamification | Minor | 1 | |
 | 11 | Standard user management | Major | 2 | mlorenzo |
 | 12 | User interaction (chat, profile, friends) | Major | 2 | |
@@ -627,6 +628,12 @@ The interface (lobby, waiting room, game, game over) is connected to it (elsahin
 
 #### 9. Game stats + match history
 
+**Why:** players want to see how they do over time, and their history makes the profile worth visiting. It also feeds the gamification (#10).
+
+**Implemented:** every finished game is saved when the engine sends `game.over` (`backend/app/services/matches.py`, called from the room layer): the room code, the settings used, start and end times, the winner, and each player's rank and number of words found, in the `matches` and `match_players` tables. A database error is logged and never breaks the room. A player whose account is deleted stays in the other players' history as "deleted account". Two endpoints give a player's statistics (games played, wins, win rate, words found, best game) and their match history, most recent first, page by page. On the profile page (`frontend/src/components/profile/`), the statistics are shown as tiles with a win rate meter, and the last games as a list (result, words found, when, duration, difficulty, players); each game opens on its full ranking, and "Voir plus" loads the next ones. Covered by 8 automated tests: a real game played over the WebSocket and then read through the API, a failed save that leaves the room working, totals over several games, paging, a deleted account, a game without winner, unknown player and login required.
+
+**Member:** elsahin
+
 #### 10. Gamification
 
 #### 11. Standard user management
@@ -683,6 +690,7 @@ The interface (lobby, waiting room, game, game over) is connected to it (elsahin
 - Lobby and room wired to the server: live public room list, room creation, waiting room with the host's settings, the game from the real events, the game over screen with the ranking.
 - Spectator mode in the interface: watch buttons in the lobby, Play / Watch switch, spectator badge and no word input during the game, spectators shown in the room header.
 - Game feel: the fuse speeds up, turns red and shakes once the bomb can explode; a needle pointing to the current player; the syllable highlighted in typed and played words (`components/game/SyllableMatch.jsx`); refused words explained under the seat for everyone; feedback on the word input; a heart that bursts on a lost life; the words already played; a victory moment at the end of a game (victory card, confetti, ranking arriving row by row); game sounds generated with the Web Audio API, with a mute button.
+- Statistics and match history (#9): saving every finished game, the stats and history endpoints with their tests, and the profile page sections (stat tiles, game list with the ranking of each game).
 - Friends interface: page restyled to the design system (`components/UserRow.jsx`), one shared state for the friends and requests (`context/FriendsContext.jsx`) kept live by `presence.update`, a badge with the requests received on the navigation bar, the friends online in the lobby, "last seen" in words.
 - Fuller pages: an example turn that plays once on the lobby and the login pages, live player count, a "New room" card, two-column login and register pages.
 - French interface: every page translated, API error codes shown as French messages, clear message when the server cannot be reached.
@@ -742,6 +750,8 @@ Session and profile endpoints:
 | PUT | `/api/users/me/avatar` | Upload an avatar (`multipart/form-data`, field `file`) | 401, 413 file too large, 415 not a valid image, 422 too many pixels or empty file |
 | DELETE | `/api/users/me/avatar` | Remove your avatar (back to the default) | 401 |
 | GET | `/api/users/{display_name}` | The public profile of another user (no email). The name is case-insensitive (`Alice` = `alice`); profiles are not reachable by their numeric id | 401, 404 user not found |
+| GET | `/api/users/{display_name}/stats` | A player's statistics: games played, wins, win rate (0 to 1), words found, most words in one game | 401, 404 user not found |
+| GET | `/api/users/{display_name}/matches?offset=0&limit=10` | A player's finished games, most recent first, with every player's rank and words (`limit` up to 50) | 401, 404 user not found, 422 invalid paging |
 | GET | `/api/media/avatars/<file>.png` | A stored avatar | 404 |
 | GET | `/api/media/defaults/default_avatar.svg` | The default avatar | |
 
@@ -852,4 +862,5 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 		- Shared friends state: loaded once, online status updated live, reloaded on reconnection
 		- Badge with the friend requests received on the "Amis" link; friends online in the lobby
 		- Navigation bar fits on 360 px phones with the new "Amis" link
+		- Module #9: every finished game saved, stats and match history endpoints (8 tests), stats and last games on the profile page
 ```

@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { getUser, profilePath } from "../api/users";
 import FriendButton from "../components/FriendButton";
 import ProfileCard from "../components/ProfileCard";
+import PlayerRecord from "../components/profile/PlayerRecord";
 import { useAuth } from "../context/AuthContext";
 import * as ui from "../lib/ui";
 
@@ -57,13 +58,16 @@ export default function ProfilePage() {
   }
 
   return (
-    <ProfileCard profile={profile}>
-      {isMe && (
-        <Link to="/settings/profile" className={ui.link}>
-          Modifier le profil
-        </Link>
-      )}
-      {!isMe && <FriendButton userId={profile.id} />}
-    </ProfileCard>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-10">
+      <ProfileCard profile={profile}>
+        {isMe && (
+          <Link to="/settings/profile" className={ui.link}>
+            Modifier le profil
+          </Link>
+        )}
+        {!isMe && <FriendButton userId={profile.id} />}
+      </ProfileCard>
+      <PlayerRecord displayName={profile.display_name} />
+    </div>
   );
 }

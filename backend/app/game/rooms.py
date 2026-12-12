@@ -24,11 +24,15 @@ import time
 import uuid
 from collections.abc import Coroutine
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
+from app.core.db import SessionLocal
 from app.game.engine import Event, Game, GameSettings
 from app.game.resources import get_dictionary, get_syllable_pool
 from app.game.syllables import DIFFICULTY_BANDS
+from app.models.common import utcnow
+from app.services import matches as matches_service
 from app.ws.connection import WsUser
 from app.ws.manager import manager
 from app.ws.protocol import WsError
@@ -110,6 +114,7 @@ class Room:
     visibility: str  # "public" or "private"
     members: dict[uuid.UUID, Member] = field(default_factory=dict)  # in joining order
     game: Game | None = None  # None between games
+    game_started_at: datetime | None = None  # wall clock, for the saved match (#9)
 
     @property
     def group(self) -> str:
@@ -290,6 +295,7 @@ class RoomRegistry:
             room.settings.game_settings(),
         )
         room.game = game
+        room.game_started_at = utcnow()
         logger.info("room %s: game started with %d players", room.id, len(players))
         self._play(room, game.start(clock()))
         self._spawn(self._tick_loop(room, game), f"room-tick-{room.id}")
@@ -319,20 +325,39 @@ class RoomRegistry:
         Send the engine's events: to the room, or privately to one player
         with the id of the request that caused them. Ends the game on game.over.
         """
-        over = False
+        result = None  # the payload of game.over
         for event in events:
             if event.to is None:
                 manager.broadcast(room.group, event.type, event.payload)
             else:
                 manager.send(event.to, event.type, event.payload, request_id)
-            over = over or event.type == "game.over"
-        if over:
-            # TODO module #9: save the match (event payload of game.over) for the stats.
+            if event.type == "game.over":
+                result = event.payload
+        if result is not None:
+            self._save_match(room, result)
             room.game = None
             logger.info("room %s: game over", room.id)
             if room.members:
                 self._broadcast_state(room)  # back to the lobby state, game: null
             self._lobby_changed()
+
+    def _save_match(self, room: Room, result: dict[str, Any]) -> None:
+        """
+        Module #9: keep the finished game for the statistics and match history.
+        A database error is logged and never breaks the room.
+        """
+        try:
+            with SessionLocal() as db:
+                matches_service.save_match(
+                    db,
+                    room_code=room.id,
+                    settings=room.settings.to_dict(),
+                    started_at=room.game_started_at or utcnow(),
+                    ended_at=utcnow(),
+                    result=result,
+                )
+        except Exception:
+            logger.exception("room %s: the match could not be saved", room.id)
 
     async def _tick_loop(self, room: Room, game: Game) -> None:
         """Make the bomb explode on time. Stops when the game is over or gone."""

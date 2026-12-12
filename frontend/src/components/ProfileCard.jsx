@@ -1,13 +1,13 @@
 import * as ui from "../lib/ui";
 import Avatar from "./Avatar";
 
-// Displays one profile. `children` is a free slot: stats (module #9),
-// the friend button (module #12), etc. will be placed there by the others.
+// Displays one profile. `children` is a free slot for actions: edit the
+// profile, the friend button. The statistics (module #9) come below the card.
 export default function ProfileCard({ profile, children }) {
   const memberSince = new Date(profile.created_at).toLocaleDateString("fr-FR");
 
   return (
-    <section className={`${ui.panel} mx-auto flex w-full max-w-2xl flex-col items-center gap-4 text-center`}>
+    <section className={`${ui.panel} flex w-full flex-col items-center gap-4 text-center`}>
       <Avatar
         src={profile.avatar_url}
         name={profile.display_name}
