@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.db import get_db
+from app.models.social import FriendshipStatus
 from app.models.user import User
 from app.schemas.friends import (
     FriendOut,
@@ -15,6 +16,12 @@ from app.schemas.friends import (
     SendRequestIn,
 )
 from app.services import friends as friends_service
+from app.ws.handlers.friends import (
+    notify_removed,
+    notify_request_accepted,
+    notify_request_cancelled,
+    notify_request_received,
+)
 from app.ws.manager import manager
 
 router = APIRouter(prefix="/friends", tags=["friends"])
@@ -47,6 +54,11 @@ def send_friend_request(
     db: Session = Depends(get_db),
 ):
     friendship = friends_service.send_request(db, user, data.user_id)
+    if friendship.status == FriendshipStatus.ACCEPTED:
+        # Cross-request: the target had already sent us a request, now auto-accepted.
+        notify_request_accepted(data.user_id, user)
+    else:
+        notify_request_received(data.user_id, user, friendship)
     return RelationshipOut(relationship=friends_service.relationship_of(user.id, friendship))
 
 
@@ -57,6 +69,7 @@ def accept_friend_request(
     db: Session = Depends(get_db),
 ):
     friendship = friends_service.accept_request(db, user, other_id)
+    notify_request_accepted(other_id, user)
     return RelationshipOut(relationship=friends_service.relationship_of(user.id, friendship))
 
 
@@ -67,6 +80,7 @@ def cancel_friend_request(
     db: Session = Depends(get_db),
 ):
     friends_service.cancel_request(db, user, other_id)
+    notify_request_cancelled(other_id, user.id)
 
 
 @router.get("/search", response_model=list[SearchResultOut])
@@ -97,3 +111,4 @@ def delete_friend(
     db: Session = Depends(get_db),
 ):
     friends_service.remove_friend(db, user, other_id)
+    notify_removed(other_id, user.id)

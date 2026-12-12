@@ -364,3 +364,41 @@ A user is **online** while they have a socket open. A second tab replaces the fi
   receives, and loads it again after each reconnection, because an update may have been missed.
 - Implementation: `backend/app/ws/handlers/presence.py` (`@manager.on_connect` and
   `@manager.on_disconnect`). `last_seen_at` is stored in `users.last_seen_at`.
+
+## 11. Friend notifications (module #11)
+
+Friend actions push real-time messages to the other party. These are fired from both the REST
+endpoints (`backend/app/api/friends.py`) and the WebSocket handlers
+(`backend/app/ws/handlers/friends.py`), so a friend action taken through either path notifies
+the other user immediately if they are connected.
+
+### Server → client (push, to the other party)
+
+The client never asks for these; the server sends them automatically.
+
+| Type | Payload | Sent when |
+|---|---|---|
+| `friend.request_received` | `{ "user": FriendUser, "created_at": "<ISO>" }` | Someone sent you a friend request |
+| `friend.request_accepted` | `{ "user": FriendUser }` | Your friend request was accepted |
+| `friend.request_cancelled` | `{ "user_id": "<uuid>" }` | The pending request with this user was cancelled or declined |
+| `friend.removed` | `{ "user_id": "<uuid>" }` | This user removed you from their friends |
+
+`FriendUser` = `{ "id": "<uuid>", "display_name": "alice", "avatar_url": "..." }`.
+
+There is no snapshot message: `GET /api/friends/requests` gives the current pending requests.
+
+### Client → server (WebSocket handlers)
+
+Friend actions can also be performed over the WebSocket as an alternative to the REST API.
+Each handler pushes the same notifications as above to the other party.
+
+| Type | Payload | Reply (with request `id`) | Error codes |
+|---|---|---|---|
+| `friend.send_request` | `{ "user_id": "<uuid>" }` | `friend.sent` `{ "relationship": "request_sent" \| "friends" }` | `cannot_friend_self`, `user_not_found`, `already_friends`, `request_already_sent` |
+| `friend.accept_request` | `{ "user_id": "<uuid>" }` | `friend.accepted` `{}` | `request_not_found`, `cannot_accept_own_request` |
+| `friend.cancel_request` | `{ "user_id": "<uuid>" }` | `friend.cancelled` `{}` | `request_not_found`, `not_pending` |
+| `friend.remove` | `{ "user_id": "<uuid>" }` | `friend.unfriended` `{}` | `not_friends` |
+
+**Crossed requests:** if both users send a request to each other, the second `friend.send_request`
+auto-accepts the first one; the reply's `relationship` is `"friends"` and the other party
+receives `friend.request_accepted` instead of `friend.request_received`.

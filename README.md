@@ -640,13 +640,17 @@ The interface (lobby, waiting room, game, game over) is connected to it (elsahin
 
 **Why:** every other feature depends on knowing who the player is (rooms, friends, chat, statistics), and the subject requires secure sign-up and login.
 
-**Implemented so far:** registration, login, logout and current-user endpoints (see the Features List). Passwords are hashed with Argon2, the session is a signed token in an HttpOnly cookie, inputs are validated with Pydantic, and uniqueness is guaranteed by database constraints. Users have a profile page, can edit their display name and bio, and can upload an avatar, which the server validates and re-encodes, with a default avatar when they have none. A shared `get_current_user` dependency protects routes for the whole team. The behavior is covered by 26 automated tests (8 for authentication, 10 for profiles, 8 for avatars).
+**Implemented:** registration, login, logout and current-user endpoints (see the Features List). Passwords are hashed with Argon2, the session is a signed token in an HttpOnly cookie, inputs are validated with Pydantic, and uniqueness is guaranteed by database constraints. Users have a profile page, can edit their display name and bio, and can upload an avatar, which the server validates and re-encodes, with a default avatar when they have none. A shared `get_current_user` dependency protects routes for the whole team. The behavior is covered by 26 automated tests (8 for authentication, 10 for profiles, 8 for avatars).
 
-**Still to do for this module:** friends and their online status.
+Friends: search users by display name, send, accept, decline and cancel friend requests, remove a friend. The REST endpoints (`GET/POST/DELETE /api/friends/*`) cover every action. When any friend action is taken, the other party is notified in real-time over their WebSocket connection with `friend.request_received`, `friend.request_accepted`, `friend.request_cancelled` or `friend.removed` (see `docs/protocol.md`, section 11). The same actions are also available directly over WebSocket (`friend.send_request`, `friend.accept_request`, `friend.cancel_request`, `friend.remove`). Online status and "last seen" come from the WebSocket presence (section 10 of the protocol). Covered by 34 automated tests: search, sending, accepting, declining, cancelling, removing, access control, and 6 tests for the WebSocket notifications.
 
 **Member:** mlorenzo
 
 #### 12. User interaction (chat, profile, friends)
+
+**Why:** the subject requires players to be able to chat with each other and manage their social relationships. A friend system (search, requests, online status) makes the game social.
+
+**Implemented (friends):** covered by module 11 above. The backend exposes 8 REST endpoints and 4 WebSocket handlers for every friend action, with real-time push notifications to the other party. The frontend shows the friends page, the request badge on the navigation bar, the online friends in the lobby, and "last seen" in words, all kept live by `presence.update` and the new `friend.*` notifications.
 
 #### 13. Advanced chat
 
@@ -716,12 +720,17 @@ The interface (lobby, waiting room, game, game over) is connected to it (elsahin
 - Frontend: authentication context and API layer, login, registration, profile and edit-profile pages, an avatar component, an avatar uploader with preview, a navigation bar and route protection.
 - 26 automated tests (authentication, profiles, avatars).
 - Makefile (`build`, `run`, `test`, `test_<name>`, `clean`), `.gitignore` and `requirements.txt`.
+- Friend system backend: 8 REST endpoints (search, send, accept, decline, cancel, remove, list, relationship), service layer with safe SQL patterns and race-condition recovery, database schema (`friendships` table with ordered pair primary key).
+- Real-time friend notifications: WebSocket push events (`friend.request_received`, `friend.request_accepted`, `friend.request_cancelled`, `friend.removed`) fired from both REST and WebSocket paths so any friend action immediately notifies the other party. Four WebSocket message handlers (`friend.send_request`, `friend.accept_request`, `friend.cancel_request`, `friend.remove`) as an alternative to REST.
+- 34 automated tests covering the full friend lifecycle, edge cases (crossed requests, race conditions, access control) and 6 WebSocket notification tests.
 
 **Challenges and how they were solved:**
 - *Tests could not import the application:* the Makefile sits at the repository root while the code lives in `backend/`, so Python could not find the `app` package. Solved by adding `backend/` to `PYTHONPATH` in the Makefile.
 - *The server did not start after the avatar feature was added:* the `PIL` module was missing because the new packages were not installed in the virtual environment. Solved by adding `pillow` and `python-multipart` to `requirements.txt` and rebuilding.
 - *The frontend did not start:* the frontend project had no `package.json`. Solved by creating it and installing the dependencies.
 - *A deprecation warning in the test suite:* the installed Starlette version expects the `httpx2` package for its test client. Solved by replacing `httpx` with `httpx2` in the requirements.
+- *Friendship stored once per pair:* "A asks B" and "B asks A" must not create two rows. Solved by sorting the two IDs before storing (`user_low_id < user_high_id`) and using the ordered pair as the composite primary key. `requester_id` records who sent the request, and a database check constraint enforces it is one of the two users.
+- *Crossed requests race condition:* if both users click "Add" at exactly the same time, one insert wins and the other gets an `IntegrityError`. Solved by catching the error, reloading the row, and treating it as "the other person had already asked" (auto-accept), with a monkeypatched test to simulate the race.
 
 ---
 
@@ -755,7 +764,22 @@ Session and profile endpoints:
 | GET | `/api/media/avatars/<file>.png` | A stored avatar | 404 |
 | GET | `/api/media/defaults/default_avatar.svg` | The default avatar | |
 
-Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws` (session cookie required). Their format, every message type, the error and close codes, and how to add a message handler are documented in [`docs/protocol.md`](docs/protocol.md).
+Friend endpoints:
+
+| Method | Path | Description | Errors |
+|---|---|---|---|
+| GET | `/api/friends` | Your friends (online first, then alphabetical), with online status and last seen | 401 |
+| GET | `/api/friends/requests` | Pending requests you received (`incoming`) and sent (`outgoing`) | 401 |
+| POST | `/api/friends/requests` | Send a friend request (`{ "user_id": "..." }`). If the other person already sent you one, both become friends instantly | 401, 404 user not found, 409 already friends / request already sent, 422 |
+| POST | `/api/friends/requests/{user_id}/accept` | Accept an incoming request | 401, 403 cannot accept own request, 404 request not found |
+| DELETE | `/api/friends/requests/{user_id}` | Decline an incoming request or cancel an outgoing one | 401, 404, 409 not pending |
+| DELETE | `/api/friends/{user_id}` | Remove a friend | 401, 404 not friends |
+| GET | `/api/friends/search?q=` | Search users by display name (min 2, max 30 chars), with your relationship to each | 401, 422 |
+| GET | `/api/friends/relationship/{user_id}` | Your relationship with a user: `none`, `request_sent`, `request_received`, `friends` or `self` | 401, 404 |
+
+Every friend mutation also pushes a real-time notification to the other party over WebSocket if they are connected (`friend.request_received`, `friend.request_accepted`, `friend.request_cancelled`, `friend.removed`). See `docs/protocol.md`, section 11.
+
+Real-time messages (rooms, games, and friend notifications) go through a WebSocket at `wss://<host>/ws` (session cookie required). Their format, every message type, the error and close codes, and how to add a message handler are documented in [`docs/protocol.md`](docs/protocol.md).
 
 ### Known limitations
 
@@ -856,6 +880,9 @@ Real-time messages (rooms and games) go through a WebSocket at `wss://<host>/ws`
 	mlorenzo:
 		- friend system
 12/12/2026:
+	mlorenzo:
+		- Friend system backend: REST endpoints, service layer, real-time WebSocket notifications (friend.request_received, friend.request_accepted, friend.request_cancelled, friend.removed), WebSocket handlers (friend.send_request, friend.accept_request, friend.cancel_request, friend.remove), 34 tests
+		- README: module 11 and 12 documented, friend API endpoints in usage documentation, protocol.md section 11 (friend notifications)
 	elsahin:
 		- README merge conflict fixed (both timelines kept)
 		- Friends page moved to the design system, wording with "tu" like the rest of the site

@@ -1,7 +1,18 @@
 import uuid
 
+from app.core import config as _config
 from app.services import friends as friends_service
 from helpers import user_id
+
+
+def _open_socket(ws_client, auth_client):
+    token = auth_client.cookies.get(_config.SESSION_COOKIE_NAME)
+    return ws_client.websocket_connect("/ws", headers={"cookie": f"{_config.SESSION_COOKIE_NAME}={token}"})
+
+
+def _ping(ws):
+    ws.send_json({"type": "system.ping", "payload": {}})
+    assert ws.receive_json()["type"] == "system.pong"
 
 
 def send(client, target_id):
@@ -261,3 +272,78 @@ def test_relationship_with_yourself_is_self(logged_client):
 def test_relationship_with_an_unknown_user_returns_404(logged_client):
     r = logged_client.get(f"/api/friends/relationship/{uuid.uuid4()}")
     assert r.status_code == 404
+
+
+# --- WebSocket notifications ---------------------------------------------------
+
+
+def test_target_receives_ws_notification_when_a_request_is_sent(client, logged_client, bob):
+    alice_id, bob_id = user_id(logged_client), user_id(bob)
+    with _open_socket(client, bob) as bob_ws:
+        _ping(bob_ws)
+        send(logged_client, bob_id)
+        message = bob_ws.receive_json()
+    assert message["type"] == "friend.request_received"
+    assert message["payload"]["user"]["id"] == alice_id
+    assert "created_at" in message["payload"]
+
+
+def test_requester_notified_via_ws_when_request_is_accepted(client, logged_client, bob):
+    alice_id, bob_id = user_id(logged_client), user_id(bob)
+    send(logged_client, bob_id)
+    with _open_socket(client, logged_client) as alice_ws:
+        _ping(alice_ws)
+        accept(bob, alice_id)
+        message = alice_ws.receive_json()
+    assert message["type"] == "friend.request_accepted"
+    assert message["payload"]["user"]["id"] == bob_id
+
+
+def test_other_party_notified_via_ws_when_request_is_cancelled(client, logged_client, bob):
+    alice_id, bob_id = user_id(logged_client), user_id(bob)
+    send(logged_client, bob_id)
+    with _open_socket(client, bob) as bob_ws:
+        _ping(bob_ws)
+        logged_client.delete(f"/api/friends/requests/{bob_id}")
+        message = bob_ws.receive_json()
+    assert message["type"] == "friend.request_cancelled"
+    assert message["payload"]["user_id"] == alice_id
+
+
+def test_removed_user_notified_via_ws_when_friendship_is_deleted(client, logged_client, bob):
+    alice_id, bob_id = user_id(logged_client), user_id(bob)
+    make_friends(logged_client, bob)
+    with _open_socket(client, bob) as bob_ws:
+        _ping(bob_ws)
+        logged_client.delete(f"/api/friends/{bob_id}")
+        message = bob_ws.receive_json()
+    assert message["type"] == "friend.removed"
+    assert message["payload"]["user_id"] == alice_id
+
+
+def test_ws_send_request_handler_notifies_target(client, logged_client, bob):
+    alice_id, bob_id = user_id(logged_client), user_id(bob)
+    with _open_socket(client, bob) as bob_ws:
+        _ping(bob_ws)
+        with _open_socket(client, logged_client) as alice_ws:
+            alice_ws.send_json({"type": "friend.send_request", "payload": {"user_id": bob_id}, "id": "r1"})
+            reply = alice_ws.receive_json()
+        assert reply["type"] == "friend.sent"
+        assert reply["payload"]["relationship"] == "request_sent"
+        notification = bob_ws.receive_json()
+    assert notification["type"] == "friend.request_received"
+    assert notification["payload"]["user"]["id"] == alice_id
+
+
+def test_ws_accept_request_handler_notifies_requester(client, logged_client, bob):
+    alice_id, bob_id = user_id(logged_client), user_id(bob)
+    send(logged_client, bob_id)
+    with _open_socket(client, logged_client) as alice_ws:
+        _ping(alice_ws)
+        with _open_socket(client, bob) as bob_ws:
+            bob_ws.send_json({"type": "friend.accept_request", "payload": {"user_id": alice_id}, "id": "r2"})
+            reply = bob_ws.receive_json()
+        assert reply["type"] == "friend.accepted"
+        message = alice_ws.receive_json()
+    assert message["type"] == "friend.request_accepted"
+    assert message["payload"]["user"]["id"] == bob_id
