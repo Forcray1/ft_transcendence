@@ -144,5 +144,44 @@
   ::selection {
     @apply bg-primary text-white;
   }
+
+  /* The site is dark: the browser draws its own controls (scrollbars, date
+     pickers...) in their dark version, never the default white ones. */
+  html {
+    color-scheme: dark;
+  }
+
+  /* Scrollbars of the page and of every scrolling area (chat, moves list...):
+     a violet pill floating on the background, brighter when hovered or held. */
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    /* The transparent border keeps the pill away from the edges. */
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+    background-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-primary);
+  }
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--color-lilac);
+  }
+
+  /* Firefox has no ::-webkit-scrollbar: the standard properties instead. They
+     are kept away from Chrome, where they would replace the custom pill above. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, var(--color-primary) 45%, transparent) transparent;
+    }
+  }
 }
 
