@@ -20,6 +20,7 @@ const initialState = {
   rejections: {}, // player id -> { word, reason } of their last refused word, this turn
   usedWords: [], // words accepted in this game since we are here, newest first
   lastResult: null, // payload of the last game.over, shown until the next game
+  rewards: null, // my game.rewards (private, module #10) of the last game, shown with lastResult
   finale: null, // the finished game, drawn a few seconds after game.over: { ...game, winner, finished: true }
   explosions: 0, // counts game.explosion, to replay the bomb animation
   nextKey: 1,
@@ -46,6 +47,8 @@ function addFeed(state, item) {
 
 function reducer(state, { type, payload }) {
   const { room } = state;
+  // My rewards arrive after game.over: kept whatever is drawn.
+  if (type === "game.rewards") return { ...state, rewards: payload };
   // Game events only make sense while a game is drawn.
   if (type.startsWith("game.") && type !== "game.started" && !room?.game) return state;
 
@@ -76,6 +79,7 @@ function reducer(state, { type, payload }) {
         rejections: {},
         usedWords: [],
         lastResult: null,
+        rewards: null,
         finale: null,
       };
     case "game.turn":
@@ -147,6 +151,7 @@ const GAME_EVENTS = [
   "game.explosion",
   "game.player_eliminated",
   "game.over",
+  "game.rewards",
 ];
 
 // role: "player" or "spectator", asked when joining (between games only;

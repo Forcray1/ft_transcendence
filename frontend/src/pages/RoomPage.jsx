@@ -37,6 +37,7 @@ export default function RoomPage() {
     rejections,
     usedWords,
     lastResult,
+    rewards,
     explosions,
     finale,
     endFinale,
@@ -166,6 +167,7 @@ export default function RoomPage() {
             rejections={rejections}
             usedWords={usedWords}
             explosions={explosions}
+            rewards={rewards}
           />
         ) : (
           <WaitingRoom
@@ -174,6 +176,7 @@ export default function RoomPage() {
             isHost={isHost}
             memberOf={memberOf}
             lastResult={lastResult}
+            rewards={rewards}
             onRole={changeRole}
             onStart={() => client.send("room.start")}
           />

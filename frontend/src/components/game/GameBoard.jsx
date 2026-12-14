@@ -40,6 +40,7 @@ export default function GameBoard({
   usedWords,
   explosions,
   onSkip,
+  rewards,
 }) {
   const { client } = useSocket();
   const [word, setWord] = useState("");
@@ -171,7 +172,7 @@ export default function GameBoard({
         {over && (
           <>
             <Confetti />
-            <Victory winner={game.winner} memberOf={memberOf} meId={meId} />
+            <Victory winner={game.winner} memberOf={memberOf} meId={meId} rewards={rewards} />
           </>
         )}
         {game.players.map((player, index) => (
@@ -294,7 +295,7 @@ function flashInput(input, accepted) {
 
 // Center of the board when the game is over: who won. It pops in once the
 // last explosion has been seen (animate-pop has a delay).
-function Victory({ winner, memberOf, meId }) {
+function Victory({ winner, memberOf, meId, rewards }) {
   const member = winner ? memberOf(winner) : null;
   let title = "Personne ne gagne";
   if (member) title = winner === meId ? "Tu as gagné !" : `${member.display_name} gagne !`;
@@ -314,6 +315,13 @@ function Victory({ winner, memberOf, meId }) {
           />
         )}
         <p className="max-w-full font-display text-2xl break-words sm:text-3xl">{title}</p>
+        {/* My XP of this game (game.rewards, module #10); the details are in the waiting room. */}
+        {rewards && (
+          <p className="font-display text-lg text-lilac">
+            +{rewards.xp_gained} XP
+            {rewards.level_up && <span className="text-fuse"> · Niveau {rewards.level} !</span>}
+          </p>
+        )}
       </div>
     </div>
   );

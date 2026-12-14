@@ -8,6 +8,7 @@ import { useAuth } from "./context/AuthContext";
 import ChatPage from "./pages/ChatPage";
 import EditProfilePage from "./pages/EditProfilePage";
 import FriendsPage from "./pages/FriendsPage";
+import LeaderboardPage from "./pages/LeaderboardPage";
 import LobbyPage from "./pages/LobbyPage";
 import LoginPage from "./pages/LoginPage";
 import PrivacyPage from "./pages/PrivacyPage";
@@ -22,6 +23,7 @@ const PRIVATE_ROUTES = [
   { path: "/profile/:name", page: <ProfilePage /> },
   { path: "/settings/profile", page: <EditProfilePage /> },
   { path: "/friends", page: <FriendsPage /> },
+  { path: "/leaderboard", page: <LeaderboardPage /> },
   { path: "/chat", page: <ChatPage /> },
   { path: "/chat/dm/:name", page: <ChatPage /> },
 ];

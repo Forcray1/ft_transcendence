@@ -1,13 +1,14 @@
 import Avatar from "../Avatar";
 import { EyeIcon, Heart, UsersIcon } from "../icons";
 import * as ui from "../../lib/ui";
+import RewardCard from "../gamification/RewardCard";
 
 const MIN_PLAYERS = 2; // the server refuses room.start below this (not_enough_players)
 const MAX_PLAYERS = 16;
 
 // The room between two games: who is there, the result of the last game,
 // and the start button for the host.
-export default function WaitingRoom({ room, meId, isHost, memberOf, lastResult, onRole, onStart }) {
+export default function WaitingRoom({ room, meId, isHost, memberOf, lastResult, rewards, onRole, onStart }) {
   const players = room.members.filter((m) => m.role === "player");
   const spectators = room.members.filter((m) => m.role === "spectator");
   const myRole = room.members.find((m) => m.id === meId)?.role;
@@ -17,6 +18,7 @@ export default function WaitingRoom({ room, meId, isHost, memberOf, lastResult, 
   return (
     <div className="flex flex-col gap-8 p-5 sm:p-8">
       {lastResult && <GameResult result={lastResult} memberOf={memberOf} meId={meId} />}
+      {lastResult && rewards && <RewardCard rewards={rewards} />}
 
       <section>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">

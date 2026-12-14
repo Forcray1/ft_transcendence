@@ -25,6 +25,25 @@ const SOCKET_ERROR_DEFAULT = "Une erreur est survenue. Réessaie.";
 
 export const socketErrorMessage = (error) => SOCKET_ERRORS[error?.code] ?? SOCKET_ERROR_DEFAULT;
 
+// Achievements (module #10), by their stable `code` (backend/app/services/gamification.py).
+// A code not listed here shows the server's English name and description.
+export const ACHIEVEMENTS = {
+  first_game: { name: "Première partie", description: "Jouer une partie" },
+  first_win: { name: "Première victoire", description: "Gagner une partie" },
+  wordy: { name: "Bavard", description: "Trouver 10 mots dans une partie" },
+  flawless: { name: "Intouchable", description: "Gagner sans perdre une vie" },
+  crowd_winner: { name: "Roi de la foule", description: "Gagner une partie à 5 joueurs ou plus" },
+  hard_winner: { name: "Nerfs d'acier", description: "Gagner une partie en difficulté Difficile" },
+  words_100: { name: "Artisan des mots", description: "Trouver 100 mots" },
+  wins_10: { name: "Champion", description: "Gagner 10 parties" },
+  games_50: { name: "Habitué", description: "Jouer 50 parties" },
+  words_1000: { name: "Dictionnaire vivant", description: "Trouver 1000 mots" },
+  wins_50: { name: "Légende", description: "Gagner 50 parties" },
+};
+
+export const achievementLabel = (achievement) =>
+  ACHIEVEMENTS[achievement.code] ?? { name: achievement.name, description: achievement.description };
+
 // `reason` of game.word_rejected (docs/protocol.md, section 4).
 export const REJECT_REASON = {
   invalid: "mot invalide",
