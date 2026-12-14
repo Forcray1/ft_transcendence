@@ -3,9 +3,11 @@ import { useParams } from "react-router-dom";
 import { getConversations } from "../api/chat";
 import { getUser } from "../api/users";
 import ChatPanel from "../components/ChatPanel";
+import ConversationHeader from "../components/ConversationHeader";
 import ConversationList from "../components/ConversationList";
 import { useAuth } from "../context/AuthContext";
 import { useSocketEvent } from "../context/SocketContext";
+import { useBlocked } from "../hooks/useBlocked";
 import * as ui from "../lib/ui";
 
 // Two routes use this page: /chat (the global chat) and /chat/dm/:name (a private conversation).
@@ -15,6 +17,8 @@ export default function ChatPage() {
   const [conversations, setConversations] = useState([]);
   const [partner, setPartner] = useState(null);
   const [partnerError, setPartnerError] = useState(null);
+  // Did I block the other person? (Nothing is loaded on the global chat.)
+  const block = useBlocked(partner?.id);
 
   const loadConversations = useCallback(() => {
     getConversations()
@@ -69,13 +73,19 @@ export default function ChatPage() {
     );
   } else {
     panel = (
-      <ChatPanel
-        key={partner.id}
-        channel={`dm:${partner.id}`}
-        title={`Discussion avec ${partner.display_name}`}
-        partnerId={partner.id}
-        onActivity={loadConversations}
-      />
+      <div className="flex flex-col gap-4">
+        <ConversationHeader partner={partner} block={block} />
+        <ChatPanel
+          key={partner.id}
+          channel={`dm:${partner.id}`}
+          title={`Discussion avec ${partner.display_name}`}
+          partnerId={partner.id}
+          onActivity={loadConversations}
+          disabledReason={
+            block.blocked ? "Tu as bloqué cet utilisateur : débloque-le pour lui écrire." : null
+          }
+        />
+      </div>
     );
   }
 

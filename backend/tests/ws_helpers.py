@@ -39,3 +39,11 @@ def wait_until(condition, timeout=3.0):
             return True
         time.sleep(0.02)
     return False
+
+
+def send_typing(ws, channel):
+    ws.send_json({"type": "chat.typing", "payload": {"channel": channel}})
+
+
+def send_invite(ws, channel, request_id="i1"):
+    ws.send_json({"type": "chat.invite", "payload": {"channel": channel}, "id": request_id})

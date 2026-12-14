@@ -40,6 +40,7 @@ const MESSAGES = {
   invalid_channel: "Cette conversation n'existe pas.",
   not_in_room: "Tu n'es pas dans cette room.",
   message_not_found: "Message introuvable.",
+  cannot_block_self: "Tu ne peux pas te bloquer toi-même.",
 };
 const DEFAULT_MESSAGE = "Une erreur est survenue. Réessaie.";
 

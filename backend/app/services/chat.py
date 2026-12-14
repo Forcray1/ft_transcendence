@@ -7,9 +7,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.models.chat import Channel, ChannelKind, ChannelMember, Message
+from app.models.chat import Channel, ChannelKind, ChannelMember, Message, MessageKind
 from app.models.common import utcnow
 from app.models.user import User
+from app.services import blocks as blocks_service
 from app.services import users as users_service
 
 PAGE_SIZE = 50
@@ -110,25 +111,51 @@ def _ensure_dm_members(db: Session, channel: Channel, user_ids: list[uuid.UUID])
         db.rollback()  # a simultaneous message added them first: nothing to do
 
 
-def post_message(db: Session, sender_id: uuid.UUID, ref: ChannelRef, content: str) -> Message:
+def ensure_can_dm(db: Session, sender_id: uuid.UUID, other_id: uuid.UUID) -> None:
     """
-    Store a text message. The caller has already checked, for a room, that the
-    sender is in it (that knowledge lives in the WebSocket layer).
+    May `sender_id` write privately to `other_id`? Refused when the recipient does
+    not exist, is the sender, or when EITHER of them blocked the other (module #13).
+    """
+    if other_id == sender_id:
+        raise AppError(422, "cannot_message_self", "You cannot message yourself")
+    users_service.get_user_or_404(db, other_id)
+    if blocks_service.is_blocking(db, other_id, sender_id):
+        raise AppError(403, "blocked_by_user", "This user does not accept your messages")
+    if blocks_service.is_blocking(db, sender_id, other_id):
+        raise AppError(403, "user_blocked", "You blocked this user: unblock them first")
+
+
+def post_message(
+    db: Session,
+    sender_id: uuid.UUID,
+    ref: ChannelRef,
+    content: str,
+    kind: MessageKind = MessageKind.TEXT,
+    room_code: str | None = None,
+) -> Message:
+    """
+    Store a message (a text, or a game invitation that carries a room code). The
+    caller has already checked, for a room, that the sender is in it (that
+    knowledge lives in the WebSocket layer).
     """
     content = content.strip()
     if not content or len(content) > MAX_CONTENT:
         raise AppError(422, "invalid_content", f"A message has 1 to {MAX_CONTENT} characters")
 
     if ref.kind is ChannelKind.DM:
-        if ref.other_id == sender_id:
-            raise AppError(422, "cannot_message_self", "You cannot message yourself")
-        users_service.get_user_or_404(db, ref.other_id)
+        ensure_can_dm(db, sender_id, ref.other_id)
 
     channel = _get_or_create_channel(db, ref.kind, _key(ref, sender_id))
     if ref.kind is ChannelKind.DM:
         _ensure_dm_members(db, channel, [sender_id, ref.other_id])
 
-    message = Message(channel_id=channel.id, sender_id=sender_id, content=content)
+    message = Message(
+        channel_id=channel.id,
+        sender_id=sender_id,
+        kind=kind,
+        content=content,
+        room_code=room_code,
+    )
     db.add(message)
 
     if ref.kind is ChannelKind.DM:
@@ -183,6 +210,11 @@ def history(
         return []
 
     query = select(Message).where(Message.channel_id == channel.id)
+    if ref.kind is not ChannelKind.DM:
+        # Global and room chat: the messages of the people I blocked stay hidden.
+        hidden = blocks_service.blocked_ids(db, me_id)
+        if hidden:
+            query = query.where(or_(Message.sender_id.is_(None), Message.sender_id.not_in(hidden)))
     if before_id is not None:
         cursor = db.get(Message, before_id)
         if cursor is None or cursor.channel_id != channel.id:

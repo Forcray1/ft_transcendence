@@ -16,8 +16,9 @@ from pydantic import Field, field_validator
 
 from app.core.db import SessionLocal
 from app.core.errors import AppError
-from app.models.chat import ChannelKind
+from app.models.chat import ChannelKind, MessageKind
 from app.schemas.chat import ChatUser, MessageOut
+from app.services import blocks as blocks_service
 from app.services import chat as chat_service
 from app.ws.connection import WsUser
 from app.ws.manager import manager
@@ -60,17 +61,27 @@ class SendMessage(StrictPayload):
         return value
 
 
-def _save(sender: ChatUser, ref: chat_service.ChannelRef, content: str) -> dict:
+def _save(
+    sender: ChatUser,
+    ref: chat_service.ChannelRef,
+    content: str,
+    kind: MessageKind = MessageKind.TEXT,
+    room_code: str | None = None,
+) -> tuple[dict, set[uuid.UUID]]:
     """
-    Store the message (blocking database work, so it runs in the thread pool)
-    and return it as the JSON-ready dictionary that will be sent.
+    Store the message (blocking database work, so it runs in the thread pool).
+    Returns the JSON-ready dictionary that will be sent, and the people who must
+    NOT receive it: those who blocked the sender (module #13).
     """
     with SessionLocal() as db:
-        message = chat_service.post_message(db, sender.id, ref, content)
-        return MessageOut.build(message, ref.label(), sender).model_dump(mode="json")
+        message = chat_service.post_message(db, sender.id, ref, content, kind, room_code)
+        blockers = set() if ref.kind is ChannelKind.DM else blocks_service.blocker_ids(db, sender.id)
+        return MessageOut.build(message, ref.label(), sender).model_dump(mode="json"), blockers
 
 
-def _deliver(ctx: WsContext, ref: chat_service.ChannelRef, payload: dict) -> None:
+def _deliver(
+    ctx: WsContext, ref: chat_service.ChannelRef, payload: dict, blockers: set[uuid.UUID]
+) -> None:
     """
     The other people get a plain `chat.message`. The sender gets the same message
     as the ANSWER to their request (it carries the request id): their client can
@@ -78,10 +89,12 @@ def _deliver(ctx: WsContext, ref: chat_service.ChannelRef, payload: dict) -> Non
     """
     sender_id = ctx.user_id
     if ref.kind is ChannelKind.GLOBAL:
-        manager.send_many(manager.online_users(), "chat.message", payload, exclude=[sender_id])
+        manager.send_many(
+            manager.online_users(), "chat.message", payload, exclude=[sender_id, *blockers]
+        )
         ctx.reply("chat.message", payload)
     elif ref.kind is ChannelKind.ROOM:
-        manager.broadcast(ref.group, "chat.message", payload, exclude=[sender_id])
+        manager.broadcast(ref.group, "chat.message", payload, exclude=[sender_id, *blockers])
         ctx.reply("chat.message", payload)
     else:
         # Each person sees the conversation under the name of the OTHER one.
@@ -103,8 +116,8 @@ async def send_message(ctx: WsContext, data: SendMessage) -> None:
 
     sender = ChatUser(**ctx.user.public())
     try:
-        payload = await run_in_threadpool(_save, sender, ref, data.content)
+        payload, blockers = await run_in_threadpool(_save, sender, ref, data.content)
     except AppError as error:  # the service speaks HTTP errors: translate them
         raise WsError(error.code, error.message)
 
-    _deliver(ctx, ref, payload)
+    _deliver(ctx, ref, payload, blockers)

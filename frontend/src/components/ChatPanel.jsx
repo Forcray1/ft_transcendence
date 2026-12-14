@@ -8,6 +8,16 @@ import * as ui from "../lib/ui";
 import ChatMessage from "./ChatMessage";
 
 const MAX_LENGTH = 500;
+const TYPING_SEND_MS = 2000; // at most one "I am typing" signal every 2 s
+const TYPING_SHOW_MS = 4000; // "alice écrit..." disappears 4 s after the last signal
+
+// "alice écrit...", "alice et bob écrivent...", "Plusieurs personnes écrivent...".
+function typingLabel(names) {
+  if (names.length === 0) return "";
+  if (names.length === 1) return `${names[0]} écrit...`;
+  if (names.length === 2) return `${names[0]} et ${names[1]} écrivent...`;
+  return "Plusieurs personnes écrivent...";
+}
 
 // Adds messages to a list without duplicates, oldest first. A message can arrive
 // twice (in the history AND live), so every message is identified by its id.
@@ -17,6 +27,19 @@ function mergeMessages(current, incoming) {
   return [...byId.values()].sort(
     (a, b) => parseServerDate(a.created_at) - parseServerDate(b.created_at) || a.id.localeCompare(b.id),
   );
+}
+
+function dayKey(date) {
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+function dayLabel(text) {
+  return parseServerDate(text).toLocaleDateString("fr-FR", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
 }
 
 // One conversation: the stored history, the live messages, and the send box.
@@ -32,6 +55,7 @@ export default function ChatPanel({
   partnerId,
   onActivity,
   heightClass = "h-[50vh] min-h-72",
+  disabledReason = null, // when set, it replaces the send box (for example a blocked user)
 }) {
   const { user } = useAuth();
   const { client, status } = useSocket();
@@ -44,6 +68,44 @@ export default function ChatPanel({
   const listRef = useRef(null);
   const stickToBottom = useRef(true); // follow the newest message, unless the user scrolled up
   const sending = useRef(false);
+
+  // Who is typing in this channel: user id -> display name, each one forgotten
+  // 4 s after their last signal.
+  const [typing, setTyping] = useState({});
+  const typingTimers = useRef(new Map());
+  const lastTypingSent = useRef(0);
+
+  function stopTyping(userId) {
+    clearTimeout(typingTimers.current.get(userId));
+    typingTimers.current.delete(userId);
+    setTyping((current) => {
+      const next = { ...current };
+      delete next[userId];
+      return next;
+    });
+  }
+
+  function clearTypingTimers() {
+    typingTimers.current.forEach((timer) => clearTimeout(timer));
+    typingTimers.current.clear();
+    setTyping({});
+  }
+
+  // Tell the others I am typing: not in the global chat, and not too often.
+  function onDraftChange(event) {
+    const value = event.target.value;
+    setDraft(value);
+    const now = Date.now();
+    if (
+      value.trim() &&
+      channel !== "global" &&
+      status === "open" &&
+      now - lastTypingSent.current > TYPING_SEND_MS
+    ) {
+      lastTypingSent.current = now;
+      client.send("chat.typing", { channel });
+    }
+  }
 
   function markRead() {
     if (!partnerId) return;
@@ -60,6 +122,7 @@ export default function ChatPanel({
     setLoading(true);
     setError(null);
     setDraft("");
+    clearTypingTimers();
     stickToBottom.current = true;
 
     getMessages(channel)
@@ -78,8 +141,9 @@ export default function ChatPanel({
 
     return () => {
       cancelled = true;
+      clearTypingTimers();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line
   }, [channel, partnerId]);
 
   // Live messages of this channel. Your own message comes back too: it is the
@@ -88,6 +152,15 @@ export default function ChatPanel({
     if (message.channel !== channel) return;
     setMessages((current) => mergeMessages(current, [message]));
     if (partnerId && message.sender?.id === partnerId) markRead();
+    if (message.sender) stopTyping(message.sender.id); // they sent it: they stopped typing
+  });
+
+  // Somebody is typing here (private conversation or room).
+  useSocketEvent("chat.typing", ({ channel: typingChannel, user: typist }) => {
+    if (typingChannel !== channel) return;
+    clearTimeout(typingTimers.current.get(typist.id));
+    typingTimers.current.set(typist.id, setTimeout(() => stopTyping(typist.id), TYPING_SHOW_MS));
+    setTyping((current) => ({ ...current, [typist.id]: typist.display_name }));
   });
 
   // Scroll down when a message arrives, if the user was at the bottom.
@@ -139,6 +212,24 @@ export default function ChatPanel({
   }
 
   const connected = status === "open";
+  const messageItems = [];
+  let previousDay = "";
+  messages.forEach((message) => {
+    const key = dayKey(parseServerDate(message.created_at));
+    if (key !== previousDay) {
+      messageItems.push(
+        <li key={`day-${key}-${message.id}`} className="my-1 text-center">
+          <span className="inline-flex rounded-full border border-line bg-panel px-3 py-1 text-xs text-muted">
+            {dayLabel(message.created_at)}
+          </span>
+        </li>,
+      );
+      previousDay = key;
+    }
+    messageItems.push(
+      <ChatMessage key={message.id} message={message} mine={message.sender?.id === user.id} />,
+    );
+  });
 
   return (
     <section className={`${ui.panel} flex flex-col gap-4 p-4! sm:p-5!`}>
@@ -162,9 +253,7 @@ export default function ChatPanel({
         {!loading && !error && messages.length === 0 && (
           <li className="m-auto text-center text-muted">Aucun message pour l'instant. Dis bonjour !</li>
         )}
-        {messages.map((message) => (
-          <ChatMessage key={message.id} message={message} mine={message.sender?.id === user.id} />
-        ))}
+        {messageItems}
       </ul>
 
       {error && (
@@ -174,24 +263,35 @@ export default function ChatPanel({
       )}
       {!connected && <p className="text-sm text-muted">Connexion au serveur...</p>}
 
-      <form onSubmit={onSubmit} className="flex gap-2">
-        <label htmlFor={`chat-input-${channel}`} className="sr-only">
-          Message
-        </label>
-        <input
-          id={`chat-input-${channel}`}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          maxLength={MAX_LENGTH}
-          placeholder="Écris un message"
-          autoComplete="off"
-          disabled={!connected}
-          className={ui.input}
-        />
-        <button type="submit" disabled={!connected || !draft.trim()} className={ui.buttonSmallPrimary}>
-          Envoyer
-        </button>
-      </form>
+      {/* Always rendered, with a fixed height, so the page does not jump. */}
+      <p className="h-5 text-sm text-muted" aria-live="polite">
+        {typingLabel(Object.values(typing))}
+      </p>
+
+      {disabledReason ? (
+        <p className="rounded-xl border-2 border-dashed border-line p-3 text-center text-muted">
+          {disabledReason}
+        </p>
+      ) : (
+        <form onSubmit={onSubmit} className="flex gap-2">
+          <label htmlFor={`chat-input-${channel}`} className="sr-only">
+            Message
+          </label>
+          <input
+            id={`chat-input-${channel}`}
+            value={draft}
+            onChange={onDraftChange}
+            maxLength={MAX_LENGTH}
+            placeholder="Écris un message"
+            autoComplete="off"
+            disabled={!connected}
+            className={ui.input}
+          />
+          <button type="submit" disabled={!connected || !draft.trim()} className={ui.buttonSmallPrimary}>
+            Envoyer
+          </button>
+        </form>
+      )}
     </section>
   );
 }

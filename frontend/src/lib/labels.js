@@ -18,6 +18,8 @@ const SOCKET_ERRORS = {
   invalid_content: "Un message fait de 1 à 500 caractères.",
   cannot_message_self: "Tu ne peux pas t'écrire à toi-même.",
   user_not_found: "Utilisateur introuvable.",
+  blocked_by_user: "Cet utilisateur n'accepte pas tes messages.",
+  user_blocked: "Tu as bloqué cet utilisateur : débloque-le pour lui écrire.",
   not_connected: "Pas de connexion au serveur. Réessaie dans un instant.",
   timeout: "Le serveur ne répond pas. Réessaie.",
 };

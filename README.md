@@ -506,6 +506,10 @@ Design choices:
 | Chat and profiles | The name of an author links to their profile, and an "Envoyer un message" button on profiles and a "Message" button on the friends list open the conversation. | mlorenzo |
 | Chat protection | At most 5 messages per 5 seconds per user, text shown as plain text (no HTML injection), and the sender of a message is never taken from the client. | mlorenzo |
 | Chat notifications | A badge on the "Chat" link shows the unread count (capped at 9+) for new DM and global messages received while away from the chat page. A bottom-left toast appears for each new message and auto-dismisses after 5 seconds. | mlorenzo |
+| Block users | A user can block another one from their profile or from a private conversation. Private messages and invitations are refused in both directions, and the messages of a blocked user are not delivered to the blocker nor shown in the global and room history. A list of blocked users allows unblocking. | mlorenzo |
+| Typing indicator | "alice écrit..." in private conversations and in rooms. Signals are throttled on both sides and never stored. | mlorenzo |
+| Game invitations | "Inviter à jouer" in a private conversation creates a private room (or reuses the user's room) and sends the code as a message with a "Rejoindre" button. | mlorenzo |
+| Profile access from the chat | A header in each private conversation, and the avatar and name of every author, lead to the profile. | mlorenzo |
 | French interface | Every page is in French, including the Privacy Policy. API errors (in English) are shown in French from their error code, and an unreachable server gives a clear message. | elsahin |
 | No console errors | Every page was checked in a browser with no error or warning in the console. | elsahin |
 
@@ -529,7 +533,7 @@ Design choices:
 | 10 | Gamification | Minor | 1 | |
 | 11 | Standard user management | Major | 2 | mlorenzo |
 | 12 | User interaction (chat, profile, friends) | Major | 2 | mlorenzo |
-| 13 | Advanced chat | Minor | 1 | |
+| 13 | Advanced chat | Minor | 1 | mlorenzo |
 
 **Total points:**
 
@@ -677,6 +681,19 @@ Friends: search users by display name, send, accept, decline and cancel friend r
 
 #### 13. Advanced chat
 
+**Why:** a chat open to everybody needs a way to stop unwanted contact, and a game needs a quick way to bring a friend into a room. These features make the chat usable between real people, and connect it to the game.
+
+**Implemented:**
+- **Block users:** `blocks` table (one row per blocker and blocked), `services/blocks.py` and `GET|PUT|DELETE /api/blocks`. The rules live in the service layer: a private message or an invitation is refused when either user blocked the other (`blocked_by_user`, `user_blocked`); the global and room chats do not deliver the messages of a blocked user to the blocker and hide them in the history.
+- **Typing indicator:** `chat.typing`, relayed to the other person of a private conversation or to the members of a room, throttled to one signal per second by the server (and one per two seconds by the client), never stored, dropped silently when it makes no sense.
+- **Game invitations:** `chat.invite` stores a `game_invite` message carrying a room code. It uses the sender's room, or creates a private one, and the block is checked before the room exists.
+- **Access to profiles:** a conversation header, and links on avatars and names.
+- **History persistence:** already provided by module #12 (stored messages, cursor pagination).
+
+**Not implemented:** read receipts, and game or tournament notifications in the chat.
+
+**Member:** mlorenzo. Covered by 21 automated tests (rules, REST, delivery, throttling, invitations).
+
 ---
 
 ## Individual Contributions
@@ -751,6 +768,8 @@ Friends: search users by display name, send, accept, decline and cancel friend r
 - Chat frontend: `ChatPanel` (history + live + send box, reused for every channel), `ConversationList` (sidebar with unread badges), `ChatPage`, links from profiles and the friends list, room chat panel in `RoomPage`.
 - Chat notifications: a badge on the "Chat" NavBar link (unread count, capped at 9+) updated live from the WebSocket, and a bottom-left toast popup for each new message received while away from the chat page, auto-dismissed after 5 seconds.
 - `docs/protocol.md` section 12, Privacy Policy and README updated for chat.
+- Advanced chat (#13): blocks (service, REST and rules in chat delivery/history), typing indicator (`chat.typing`), game invitations (`chat.invite`), conversation header and blocked-users list, with 21 automated tests.
+- `docs/protocol.md` section 13 and README advanced-chat sections updated.
 
 **Challenges and how they were solved:**
 - *Tests could not import the application:* the Makefile sits at the repository root while the code lives in `backend/`, so Python could not find the `app` package. Solved by adding `backend/` to `PYTHONPATH` in the Makefile.
@@ -759,6 +778,8 @@ Friends: search users by display name, send, accept, decline and cancel friend r
 - *A deprecation warning in the test suite:* the installed Starlette version expects the `httpx2` package for its test client. Solved by replacing `httpx` with `httpx2` in the requirements.
 - *Friendship stored once per pair:* "A asks B" and "B asks A" must not create two rows. Solved by sorting the two IDs before storing (`user_low_id < user_high_id`) and using the ordered pair as the composite primary key. `requester_id` records who sent the request, and a database check constraint enforces it is one of the two users.
 - *Crossed requests race condition:* if both users click "Add" at exactly the same time, one insert wins and the other gets an `IntegrityError`. Solved by catching the error, reloading the row, and treating it as "the other person had already asked" (auto-accept), with a monkeypatched test to simulate the race.
+- *A refused invitation could leave an empty private room behind:* solved by checking block and DM rules before creating the room, with a dedicated test.
+- *Tests that create rooms from several `TestClient`s failed at shutdown because of background tasks of another event loop:* solved by making every member leave and waiting for the room layer to be idle before test exit.
 - *Chat tests across several users:* two `TestClient`s run two event loops, so the connection manager could not deliver between them. Solved by opening every socket through the same client, with each user's cookie, following the same pattern as `test_presence.py`.
 
 ---
@@ -819,6 +840,15 @@ Chat endpoints (messages go through the WebSocket `chat.send`; see `docs/protoco
 | GET | `/api/chat/conversations` | My private conversations with the unread count | 401 |
 | POST | `/api/chat/dm/{user_id}/read` | Mark a private conversation as read | 401 |
 
+Blocks endpoints:
+
+| Method | Path | Description | Errors |
+|---|---|---|---|
+| GET | `/api/blocks` | The users I blocked | 401 |
+| GET | `/api/blocks/{user_id}` | Did I block this user? | 401 |
+| PUT | `/api/blocks/{user_id}` | Block a user (harmless when repeated) | 401, 404, 422 |
+| DELETE | `/api/blocks/{user_id}` | Unblock a user (harmless when repeated) | 401 |
+
 Real-time messages (rooms, games, friend notifications and chat) go through a WebSocket at `wss://<host>/ws` (session cookie required). Their format, every message type, the error and close codes, and how to add a message handler are documented in [`docs/protocol.md`](docs/protocol.md).
 
 ### Known limitations
@@ -833,10 +863,13 @@ Real-time messages (rooms, games, friend notifications and chat) go through a We
 - Browsers only play sound after a click or a key press on the page, so the sounds start after the first interaction.
 - The Terms of Service page does not exist yet, so the footer only links to the Privacy Policy.
 - In development without Docker, the frontend calls the backend directly (`http://localhost:8000`, with CORS enabled for the local frontend). With Docker, nginx serves the frontend and the API on a single origin.
-- Chat has no moderation, no blocking, no typing indicator and no read receipts yet (the advanced chat, module #13).
+- Chat has no moderation and no read receipts yet.
 - Messages are plain text: no formatting, no link previews and no images.
 - A user has one WebSocket at a time, so a second tab stops receiving live messages until it is reloaded.
 - The history of the global chat and of private conversations is never deleted automatically.
+- Blocking does not end a friendship and does not hide the blocker's online status from a friend.
+- A game invitation never expires: when its room is closed, its button leads to "room not found".
+- Read receipts and game or tournament notifications in the chat are not implemented.
 
 ### Privacy Policy and Terms of Service
 
@@ -946,5 +979,7 @@ Real-time messages (rooms, games, friend notifications and chat) go through a We
 		- Module #10 backend: XP and levels, 11 achievements (catalog in code, synced at startup), leaderboard by XP or wins, private game.rewards after each game, 26 tests
 		- Module #10 interface: rewards at the end of a game, level and achievements on the profile, leaderboard page, level in the navigation bar
 	mlorenzo:
-		- Modification of privacy policy and terms
+		- Module #13 backend: blocks service and REST routes, chat delivery/history filtering, chat.typing and chat.invite handlers, 21 tests
+		- Module #13 frontend: block button, blocked users list, conversation header, typing indicator, invitation card and profile access from chat avatars
+		- docs/protocol.md section 13, README and privacy policy updated for advanced chat
 ```

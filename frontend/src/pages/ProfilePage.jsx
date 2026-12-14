@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { dmPath } from "../api/chat";
 import { getUser, profilePath } from "../api/users";
+import BlockButton from "../components/BlockButton";
 import FriendButton from "../components/FriendButton";
 import ProfileCard from "../components/ProfileCard";
 import PlayerRecord from "../components/profile/PlayerRecord";
@@ -72,6 +73,7 @@ export default function ProfilePage() {
             Envoyer un message
           </Link>
         )}
+        {!isMe && <BlockButton userId={profile.id} />}
       </ProfileCard>
       <PlayerRecord displayName={profile.display_name} />
     </div>

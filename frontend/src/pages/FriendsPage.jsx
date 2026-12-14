@@ -1,3 +1,4 @@
+import BlockedList from "../components/BlockedList";
 import FriendList from "../components/FriendList";
 import FriendRequests from "../components/FriendRequests";
 import UserSearch from "../components/UserSearch";
@@ -27,6 +28,7 @@ export default function FriendsPage() {
       ) : (
         <FriendList friends={friends} onChange={reload} />
       )}
+      <BlockedList />
     </div>
   );
 }

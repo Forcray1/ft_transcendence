@@ -367,7 +367,7 @@ Decided (tech lead, day 7):
 - Origin check on the handshake (4403), one socket per user (4409), `system.ping`, close codes 1001/1009/1013.
 
 Still open:
-- Game invitations in the chat (module #13) will be added here by their owner, in the same format.
+- none at the protocol level.
 
 ## 10. Presence (module #11)
 
@@ -460,4 +460,59 @@ is `dm:<bob's id>` for alice and `dm:<alice's id>` for bob.
   (`manager.join`). Chat relies on that membership: nobody writes in, or reads, a room they
   are not in. When the last member leaves, `rooms.leave` calls `chat.delete_room_history`; at
   startup, `chat.purge_room_histories` deletes the chat of rooms that no longer exist.
-- `kind` is `text`. Game invitations (`game_invite`, module #13) will use the same message.
+- `kind` is `text`, or `game_invite` (section 13).
+
+## 13. Advanced chat (module #13)
+
+Blocks use REST; typing and invitations use the socket, next to `chat.send` (section 12).
+
+### Blocks
+
+| Method | Route | What |
+|---|---|---|
+| GET | `/api/blocks` | the users I blocked: `[{ id, display_name, avatar_url }]` |
+| GET | `/api/blocks/{user_id}` | `{ "blocked": true \| false }`: did I block this user? |
+| PUT | `/api/blocks/{user_id}` | block (204, harmless when repeated; 422 `cannot_block_self`, 404 `user_not_found`) |
+| DELETE | `/api/blocks/{user_id}` | unblock (204, harmless when repeated) |
+
+What a block `A blocks B` changes:
+
+| Where | Effect |
+|---|---|
+| Private message or invitation, either direction | refused. B gets `blocked_by_user`; A gets `user_blocked` ("unblock them first") |
+| Global and room chat | A does not receive B's messages, and does not see them in the history (`GET /api/chat/messages`) |
+| Typing signals | not delivered, silently |
+| Old private messages | stay in the conversation |
+| Friendship, game rooms | unchanged |
+
+### Typing
+
+| Direction | Type | Payload |
+|---|---|---|
+| client → server | `chat.typing` | `{ "channel": "dm:<user id>" \| "room:K3F9X2" }` |
+| server → client | `chat.typing` | `{ "channel": "...", "user": { "id", "display_name", "avatar_url" } }` |
+
+- Nothing is stored and nothing is answered, even on a problem: an unknown channel, a room you
+  are not in, a block, the global chat (no typing there) and more than one signal per second are
+  **dropped silently**. A typing signal is a hint, not a request.
+- The channel is named like in section 12: the receiver of a private signal sees `dm:<sender>`.
+- The client sends at most one signal every 2 seconds while the user types, and shows
+  "X écrit..." for 4 seconds after the last one, or until the message arrives.
+
+### Invitations
+
+| Direction | Type | Payload |
+|---|---|---|
+| client → server | `chat.invite` | `{ "channel": "dm:<user id>" }`, with a request `id` |
+| server → client | `chat.message` | the stored invitation, answered like `chat.send` |
+
+- The invitation is a message with `kind: "game_invite"`, `room_code` set, and the fixed content
+  "Invitation à jouer". It is stored in the private conversation, so it stays there.
+- The room is **the sender's current room**. If the sender is in none, the server creates a
+  **private** room for them (`rooms.create`), so one click is enough. The answer carries the code:
+  the client goes to `/room/<code>`.
+- The other person joins with the usual `room.join` and that code (private rooms are joined by code).
+- Errors: `invalid_channel` (only private conversations), `cannot_message_self`, `user_not_found`,
+  `blocked_by_user`, `user_blocked`, `rate_limited` (an invitation counts as a message).
+- The block is checked **before** the room is created: a refused invitation leaves nothing behind.
+- An invitation does not expire: when its room is closed, the code leads to "room not found".
