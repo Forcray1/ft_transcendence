@@ -494,6 +494,7 @@ Design choices:
 | Lobby | Home page after login: create a room, join one with its 6-character code (checked in the browser), and the list of public rooms with their status (open, in game, full), players, host, lives, difficulty and spectators. The list updates live from the server (`lobby.subscribe`), with the number of people in public rooms; an eye button watches any room as a spectator, and a last "New room" card creates one. A short example turn plays once next to the title to show how the game works. | elsahin |
 | Game screen | Players seated around the syllable, with their lives, the current player highlighted, what they type shown live, eliminated and offline players marked; a burning fuse without countdown (the turn duration is hidden) that speeds up, turns red and shakes once the bomb can explode; a needle in the bomb that turns toward the current player; the syllable highlighted in what is typed and in the last moves (accents ignored, like the server); a refused word's reason shown under the player's seat for everyone; the word input, which flashes green or shakes red on Enter; a heart that bursts when a life is lost; the list of words already played, the players' scores, the last moves and an invite link. Before and between games: a waiting room (members, host, player or spectator, settings editable by the host, start button) and the result of the last game with its ranking. The end of a game stays on the board for a few seconds: victory card, winner highlighted, confetti, then the waiting room (skippable). Everything comes from the server's WebSocket events. | elsahin |
 | Statistics and match history | Every finished game is saved. A player's profile shows their games played, wins with the win rate, words found and best game, then their last games: result, words found, when, duration, difficulty and players; each game opens on its full ranking. | elsahin |
+| Gamification | Each game gives XP (for playing, for each word, for a win, plus the achievements unlocked) and the level comes from the XP. 11 achievements, from the first game to 50 wins. At the end of a game, each player sees what they won: XP, the level bar filling up, a level up, the achievements unlocked. A profile shows the level and every achievement, unlocked or not. A leaderboard ranks the players by XP or by wins. The navigation bar shows the player's level. | elsahin |
 | Spectator mode | Watch a room from the lobby or switch to "Watch" in the waiting room. Spectators see the game live (syllable, typing, words, lives) with a "Spectator mode" badge and no word input; the room header shows who is watching. The server refuses any word they send. | elsahin |
 | Game sounds | Arcade sounds generated in the browser: game start, your turn, word accepted or refused, explosion, elimination, victory and defeat. A sound button in the room turns them off, and the choice is remembered. Sound only repeats what the screen shows. | elsahin |
 | Friends | Search players by name, send, accept, decline or cancel friend requests, remove a friend (also from their profile). Friends are listed online first, with "En ligne" or when they were last seen; their status changes live (`presence.update`). The number of requests received shows on the "Amis" link of the navigation bar, and the lobby lists the friends online. | mlorenzo (server, first version of the page), elsahin (interface) |
@@ -643,6 +644,17 @@ The interface (lobby, waiting room, game, game over) is connected to it (elsahin
 
 #### 10. Gamification
 
+**Why:** levels, achievements and a leaderboard give players a reason to come back and a goal beyond one game. The subject asks for at least three of these systems, saved in the database, with a progress interface.
+
+**Implemented:** three systems (`backend/app/services/gamification.py`), computed when a finished game is saved (module #9):
+- *XP and levels:* 10 XP for a game, 3 per word found, 50 for a win, plus the XP of the achievements unlocked. A player who found no word gets no XP for the game itself, and a game shorter than 30 seconds gives nothing, so starting and ending games on purpose does not farm XP. XP is added in the database (`UPDATE users SET xp = xp + n`), so two games ending at once cannot lose any. The level is computed from the XP, not stored: level N needs 50 × N × (N − 1) XP (100 for level 2, 300 for level 3, 600 for level 4...).
+- *Achievements:* 11, from "First game" to "50 wins", some about one game (10 words, win without losing a life, win with 5 players or more, win in hard difficulty), some about totals. The catalog is defined in code and copied into the `achievements` table at startup, so adding one needs no migration. Each one is unlocked once and gives XP.
+- *Leaderboard:* every player with at least one game, by XP or by wins; equal values share a rank, and the player's own row is given even when it is not in the page shown.
+
+After `game.over`, each player receives a private `game.rewards` message (`docs/protocol.md`, section 4) with the XP won, the new level and the achievements unlocked. A failed reward is logged and never loses the saved match nor breaks the room. Endpoints: a player's progress and achievements, and the leaderboard (see Usage). In the interface (`frontend/src/components/gamification/`): the XP won in the victory card, then a rewards card in the waiting room with the level bar filling up from where it was, the level up and the achievements unlocked; the level and every achievement (locked ones greyed with their condition) on the profile; a leaderboard page with XP and wins tabs; the level next to the avatar in the navigation bar, updated after each game. Covered by 26 automated tests: the level formula, XP of a game, rewards of a game, an achievement unlocked only once, short games, every kind of achievement, the catalog sync, the leaderboard order, ties and paging, access rules, a real game played over the WebSocket that sends `game.rewards`, and a failed reward that keeps the match.
+
+**Member:** elsahin
+
 #### 11. Standard user management
 
 **Why:** every other feature depends on knowing who the player is (rooms, friends, chat, statistics), and the subject requires secure sign-up and login.
@@ -706,6 +718,7 @@ Friends: search users by display name, send, accept, decline and cancel friend r
 - Spectator mode in the interface: watch buttons in the lobby, Play / Watch switch, spectator badge and no word input during the game, spectators shown in the room header.
 - Game feel: the fuse speeds up, turns red and shakes once the bomb can explode; a needle pointing to the current player; the syllable highlighted in typed and played words (`components/game/SyllableMatch.jsx`); refused words explained under the seat for everyone; feedback on the word input; a heart that bursts on a lost life; the words already played; a victory moment at the end of a game (victory card, confetti, ranking arriving row by row); game sounds generated with the Web Audio API, with a mute button.
 - Statistics and match history (#9): saving every finished game, the stats and history endpoints with their tests, and the profile page sections (stat tiles, game list with the ranking of each game).
+- Gamification (#10): XP and levels, 11 achievements and the leaderboard, computed when a game is saved, with the private `game.rewards` message and 26 tests; in the interface, the rewards at the end of a game (XP, level bar, level up, achievements), the level and achievements on the profile, the leaderboard page and the level in the navigation bar.
 - Friends interface: page restyled to the design system (`components/UserRow.jsx`), one shared state for the friends and requests (`context/FriendsContext.jsx`) kept live by `presence.update`, a badge with the requests received on the navigation bar, the friends online in the lobby, "last seen" in words.
 - Fuller pages: an example turn that plays once on the lobby and the login pages, live player count, a "New room" card, two-column login and register pages.
 - French interface: every page translated, API error codes shown as French messages, clear message when the server cannot be reached.
@@ -777,6 +790,9 @@ Session and profile endpoints:
 | GET | `/api/users/{display_name}` | The public profile of another user (no email). The name is case-insensitive (`Alice` = `alice`); profiles are not reachable by their numeric id | 401, 404 user not found |
 | GET | `/api/users/{display_name}/stats` | A player's statistics: games played, wins, win rate (0 to 1), words found, most words in one game | 401, 404 user not found |
 | GET | `/api/users/{display_name}/matches?offset=0&limit=10` | A player's finished games, most recent first, with every player's rank and words (`limit` up to 50) | 401, 404 user not found, 422 invalid paging |
+| GET | `/api/users/{display_name}/progress` | A player's XP and level, with the XP bounds of the level: `{xp, level, level_xp, next_level_xp}` | 401, 404 user not found |
+| GET | `/api/users/{display_name}/achievements` | Every achievement in order, with `unlocked_at` (`null` while locked) | 401, 404 user not found |
+| GET | `/api/leaderboard?by=xp&offset=0&limit=20` | Players with at least one game, by `xp` or `wins`, with rank, level, XP, wins and games; `me` is the logged-in user's row (`null` if they never played) | 401, 422 invalid order or paging |
 | GET | `/api/media/avatars/<file>.png` | A stored avatar | 404 |
 | GET | `/api/media/defaults/default_avatar.svg` | The default avatar | |
 
@@ -925,4 +941,8 @@ Real-time messages (rooms, games, friend notifications and chat) go through a We
 		- REST routes: GET /api/chat/messages, GET /api/chat/conversations, POST /api/chat/dm/{id}/read
 		- Room history deleted on close and at startup; 38 automated tests (service, REST, WebSocket, room cleanup)
 		- README updated
+14/12/2026:
+	elsahin:
+		- Module #10 backend: XP and levels, 11 achievements (catalog in code, synced at startup), leaderboard by XP or wins, private game.rewards after each game, 26 tests
+		- Module #10 interface: rewards at the end of a game, level and achievements on the profile, leaderboard page, level in the navigation bar
 ```

@@ -254,6 +254,27 @@ The next player gets a **new syllable** (the one that exploded is not kept).
 
 `ranking` goes from first to last place. After `game.over` the room goes back to the lobby state (`room.state` with `game: null`), and the match is saved for the statistics (module #9).
 
+**`game.rewards`** (**private**, module #10): sent to each player of the game, between `game.over` and the `room.state` that follows,
+with the XP they won and the achievements they unlocked. Not sent to spectators, nor to anyone after a game shorter than 30 seconds
+(no reward then), nor if the database fails.
+
+```json
+{
+  "xp_gained": 142,
+  "xp": 742,
+  "level": 4,
+  "level_xp": 600,
+  "next_level_xp": 1000,
+  "level_up": true,
+  "achievements": [
+    { "code": "first_win", "name": "First win", "description": "Win a game", "xp_reward": 50, "unlocked_at": null }
+  ]
+}
+```
+
+`xp` is the new total and `level_xp` / `next_level_xp` the bounds of the current level, to draw a progress bar.
+`xp_gained` includes the `xp_reward` of the achievements. `code` is stable: the frontend shows its own label for it.
+
 ### Typical sequence
 
 ```
