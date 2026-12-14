@@ -32,6 +32,7 @@ from app.game.engine import Event, Game, GameSettings
 from app.game.resources import get_dictionary, get_syllable_pool
 from app.game.syllables import DIFFICULTY_BANDS
 from app.models.common import utcnow
+from app.services import chat as chat_service
 from app.services import matches as matches_service
 from app.ws.connection import WsUser
 from app.ws.manager import manager
@@ -240,6 +241,7 @@ class RoomRegistry:
         if not room.members:
             del self.rooms[room.id]
             room.game = None  # stops its tick task
+            self._forget_chat(room.id)
             logger.info("room %s closed", room.id)
         else:
             if room.host == user_id:
@@ -340,6 +342,18 @@ class RoomRegistry:
             if room.members:
                 self._broadcast_state(room)  # back to the lobby state, game: null
             self._lobby_changed()
+
+    @staticmethod
+    def _forget_chat(room_code: str) -> None:
+        """
+        Module #12: a room code can be drawn again later, so the chat of a room
+        that closes is deleted. A database error is logged and never breaks the room.
+        """
+        try:
+            with SessionLocal() as db:
+                chat_service.delete_room_history(db, room_code)
+        except Exception:
+            logger.exception("room %s: its chat could not be deleted", room_code)
 
     def _save_match(self, room: Room, result: dict[str, Any]) -> None:
         """

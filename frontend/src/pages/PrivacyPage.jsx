@@ -5,7 +5,7 @@ import * as ui from "../lib/ui";
 //
 // Replace the five bracketed placeholder values below before publishing.
 const CONTACT_EMAIL = "martinlorenzo0802@gmail.com";
-const LAST_UPDATED = "12/12/2026";
+const LAST_UPDATED = "13/12/2026";
 const HOSTING = "[TO COMPLETE: where the site is hosted, for example on a server managed by the team]";
 const LOG_RETENTION = "Until delete";
 const END_OF_PROJECT = "No end date for now";
@@ -103,6 +103,14 @@ export default function PrivacyPage() {
                 recorded
               </td>
             </tr>
+            <tr>
+              <td>Chat messages</td>
+              <td>
+                When you send a message in the global chat, in a game room or in a private
+                conversation
+              </td>
+              <td>To deliver the message and keep the history of the conversation</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -152,6 +160,18 @@ export default function PrivacyPage() {
               <td>Online status and last-seen date</td>
               <td>Your friends only</td>
             </tr>
+            <tr>
+              <td>Messages of the global chat</td>
+              <td>All signed-in users, now and later (the history is stored)</td>
+            </tr>
+            <tr>
+              <td>Messages of a game room</td>
+              <td>The people who are in that room (players and spectators)</td>
+            </tr>
+            <tr>
+              <td>Private messages</td>
+              <td>You and the person you wrote to</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -169,6 +189,10 @@ export default function PrivacyPage() {
           <tbody>
             <tr>
               <td>Create and manage your account, let you sign in and display your profile</td>
+              <td>Performance of the service you requested (Article 6(1)(b))</td>
+            </tr>
+            <tr>
+              <td>Let you talk with other users (chat messages)</td>
               <td>Performance of the service you requested (Article 6(1)(b))</td>
             </tr>
             <tr>
@@ -235,6 +259,15 @@ export default function PrivacyPage() {
               <td>Last-seen date</td>
               <td>While your account exists</td>
             </tr>
+            <tr>
+              <td>Chat messages</td>
+              <td>
+                Messages of the global chat and private messages are kept until the team deletes
+                them. Messages of a game room are deleted when the room closes, or when the server
+                restarts. When an account is deleted, its messages are kept but are no longer
+                linked to it
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -275,6 +308,10 @@ export default function PrivacyPage() {
       <p>
         To exercise these rights, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{" "}
         from the email address associated with your account. We will reply within one month.
+      </p>
+      <p>
+        Messages you wrote belong to conversations with other people. When you ask us to delete
+        your account, they are kept without your name, not deleted.
       </p>
       <p>
         If you believe your rights are not being respected, you can lodge a complaint with the

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
+import { ChatProvider } from "./context/ChatContext";
 import { FriendsProvider } from "./context/FriendsContext";
 import { SocketProvider } from "./context/SocketContext";
 // Fonts of the design system, bundled with the app (no external font server).
@@ -22,7 +23,10 @@ createRoot(document.getElementById("root")).render(
         <SocketProvider>
           {/* Inside SocketProvider: friends' online status comes from the socket */}
           <FriendsProvider>
-            <App />
+            {/* Inside FriendsProvider: chat notifications track socket messages */}
+            <ChatProvider>
+              <App />
+            </ChatProvider>
           </FriendsProvider>
         </SocketProvider>
       </AuthProvider>

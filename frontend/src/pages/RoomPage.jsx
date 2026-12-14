@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Avatar from "../components/Avatar";
+import ChatPanel from "../components/ChatPanel";
 import GameBoard from "../components/game/GameBoard";
 import SyllableMatch from "../components/game/SyllableMatch";
 import RoomSettings from "../components/game/RoomSettings";
@@ -191,6 +192,12 @@ export default function RoomPage() {
           <RoomSettings room={room} editable={isHost} onChange={changeSettings} />
         )}
       </aside>
+
+      {/* Module #12: the chat of the room (players and spectators). Its history is
+          deleted when the room closes. */}
+      <div className="lg:col-span-2">
+        <ChatPanel channel={`room:${roomId}`} title="Discussion de la room" heightClass="h-56" />
+      </div>
     </div>
   );
 }

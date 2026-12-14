@@ -15,15 +15,30 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.router import api_router
 from app.core import config
+from app.core.db import SessionLocal
 from app.core.errors import register_error_handlers
 from app.game.resources import preload as preload_game_data
 from app.game.rooms import rooms
+from app.services import chat as chat_service
 from app.ws.endpoint import router as ws_endpoint
 from app.ws.manager import manager as ws_manager
+
+logger = logging.getLogger("app")
+
+
+def _purge_room_chats() -> None:
+    try:
+        with SessionLocal() as db:
+            chat_service.purge_room_histories(db)
+    except Exception:
+        logger.exception("could not delete the chat of the old rooms")
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # Rooms live in memory: after a restart none exists, so the chat of the old
+    # rooms (module #12) is deleted. A failure here must never stop the server.
+    await run_in_threadpool(_purge_room_chats)
     # Dictionary and syllable pools (about 1.5 s, once per process), so the
     # first room.start does not wait for them.
     await run_in_threadpool(preload_game_data)

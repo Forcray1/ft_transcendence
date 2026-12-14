@@ -498,6 +498,13 @@ Design choices:
 | Game sounds | Arcade sounds generated in the browser: game start, your turn, word accepted or refused, explosion, elimination, victory and defeat. A sound button in the room turns them off, and the choice is remembered. Sound only repeats what the screen shows. | elsahin |
 | Friends | Search players by name, send, accept, decline or cancel friend requests, remove a friend (also from their profile). Friends are listed online first, with "En ligne" or when they were last seen; their status changes live (`presence.update`). The number of requests received shows on the "Amis" link of the navigation bar, and the lobby lists the friends online. | mlorenzo (server, first version of the page), elsahin (interface) |
 | Login and register pages | On wide screens, the game's logo, tagline and example turn next to the form; on phones, only the logo above the form. | elsahin |
+| Global chat | Every logged-in user talks in one shared chat. Messages are stored, and the last 50 are loaded when arriving, with "Charger les messages plus anciens". | mlorenzo |
+| Room chat | The people of a game room (players and spectators) talk together under the board. Only members can write or read. The chat is deleted when the room closes. | mlorenzo |
+| Private conversations | One-to-one conversations with a list of conversations, last message preview and unread counters. | mlorenzo |
+| Message storage | Messages are validated (1 to 500 characters), stored with their channel, and read back with a cursor-based pagination. | mlorenzo |
+| Chat and profiles | The name of an author links to their profile, and an "Envoyer un message" button on profiles and a "Message" button on the friends list open the conversation. | mlorenzo |
+| Chat protection | At most 5 messages per 5 seconds per user, text shown as plain text (no HTML injection), and the sender of a message is never taken from the client. | mlorenzo |
+| Chat notifications | A badge on the "Chat" link shows the unread count (capped at 9+) for new DM and global messages received while away from the chat page. A bottom-left toast appears for each new message and auto-dismisses after 5 seconds. | mlorenzo |
 | French interface | Every page is in French, including the Privacy Policy. API errors (in English) are shown in French from their error code, and an unreachable server gives a clear message. | elsahin |
 | No console errors | Every page was checked in a browser with no error or warning in the console. | elsahin |
 
@@ -520,7 +527,7 @@ Design choices:
 | 9 | Game stats + match history | Minor | 1 | elsahin |
 | 10 | Gamification | Minor | 1 | |
 | 11 | Standard user management | Major | 2 | mlorenzo |
-| 12 | User interaction (chat, profile, friends) | Major | 2 | |
+| 12 | User interaction (chat, profile, friends) | Major | 2 | mlorenzo |
 | 13 | Advanced chat | Minor | 1 | |
 
 **Total points:**
@@ -652,6 +659,10 @@ Friends: search users by display name, send, accept, decline and cancel friend r
 
 **Implemented (friends):** covered by module 11 above. The backend exposes 8 REST endpoints and 4 WebSocket handlers for every friend action, with real-time push notifications to the other party. The frontend shows the friends page, the request badge on the navigation bar, the online friends in the lobby, and "last seen" in words, all kept live by `presence.update` and the new `friend.*` notifications.
 
+**Implemented (chat):** users chat in a global channel, in the channel of their game room and in private conversations. Messages are sent over the WebSocket (`chat.send`), stored in the database and delivered in real time; the history is read through a paginated REST route (`GET /api/chat/messages`). The profile of each author is one click away. A badge on the "Chat" navigation link shows the unread count (capped at 9+), and a bottom-left toast appears for each new message received while away from the chat page. Covered by 38 automated tests (service, REST routes, WebSocket delivery, room cleanup).
+
+**Member:** mlorenzo
+
 #### 13. Advanced chat
 
 ---
@@ -723,6 +734,10 @@ Friends: search users by display name, send, accept, decline and cancel friend r
 - Friend system backend: 8 REST endpoints (search, send, accept, decline, cancel, remove, list, relationship), service layer with safe SQL patterns and race-condition recovery, database schema (`friendships` table with ordered pair primary key).
 - Real-time friend notifications: WebSocket push events (`friend.request_received`, `friend.request_accepted`, `friend.request_cancelled`, `friend.removed`) fired from both REST and WebSocket paths so any friend action immediately notifies the other party. Four WebSocket message handlers (`friend.send_request`, `friend.accept_request`, `friend.cancel_request`, `friend.remove`) as an alternative to REST.
 - 34 automated tests covering the full friend lifecycle, edge cases (crossed requests, race conditions, access control) and 6 WebSocket notification tests.
+- Chat (module #12): global, room and private channels, message storage with cursor-based pagination, the `chat.send` WebSocket handler with per-user rate limiting (5 messages per 5 seconds), conversations with unread counts, cleanup of room chat on close and at startup, 38 automated tests (service, REST, WebSocket delivery, room cleanup).
+- Chat frontend: `ChatPanel` (history + live + send box, reused for every channel), `ConversationList` (sidebar with unread badges), `ChatPage`, links from profiles and the friends list, room chat panel in `RoomPage`.
+- Chat notifications: a badge on the "Chat" NavBar link (unread count, capped at 9+) updated live from the WebSocket, and a bottom-left toast popup for each new message received while away from the chat page, auto-dismissed after 5 seconds.
+- `docs/protocol.md` section 12, Privacy Policy and README updated for chat.
 
 **Challenges and how they were solved:**
 - *Tests could not import the application:* the Makefile sits at the repository root while the code lives in `backend/`, so Python could not find the `app` package. Solved by adding `backend/` to `PYTHONPATH` in the Makefile.
@@ -731,6 +746,7 @@ Friends: search users by display name, send, accept, decline and cancel friend r
 - *A deprecation warning in the test suite:* the installed Starlette version expects the `httpx2` package for its test client. Solved by replacing `httpx` with `httpx2` in the requirements.
 - *Friendship stored once per pair:* "A asks B" and "B asks A" must not create two rows. Solved by sorting the two IDs before storing (`user_low_id < user_high_id`) and using the ordered pair as the composite primary key. `requester_id` records who sent the request, and a database check constraint enforces it is one of the two users.
 - *Crossed requests race condition:* if both users click "Add" at exactly the same time, one insert wins and the other gets an `IntegrityError`. Solved by catching the error, reloading the row, and treating it as "the other person had already asked" (auto-accept), with a monkeypatched test to simulate the race.
+- *Chat tests across several users:* two `TestClient`s run two event loops, so the connection manager could not deliver between them. Solved by opening every socket through the same client, with each user's cookie, following the same pattern as `test_presence.py`.
 
 ---
 
@@ -779,7 +795,15 @@ Friend endpoints:
 
 Every friend mutation also pushes a real-time notification to the other party over WebSocket if they are connected (`friend.request_received`, `friend.request_accepted`, `friend.request_cancelled`, `friend.removed`). See `docs/protocol.md`, section 11.
 
-Real-time messages (rooms, games, and friend notifications) go through a WebSocket at `wss://<host>/ws` (session cookie required). Their format, every message type, the error and close codes, and how to add a message handler are documented in [`docs/protocol.md`](docs/protocol.md).
+Chat endpoints (messages go through the WebSocket `chat.send`; see `docs/protocol.md`, section 12):
+
+| Method | Path | Description | Errors |
+|---|---|---|---|
+| GET | `/api/chat/messages?channel=&before=` | Stored messages of a channel (50 per page, oldest first) | 401, 403, 404, 422 |
+| GET | `/api/chat/conversations` | My private conversations with the unread count | 401 |
+| POST | `/api/chat/dm/{user_id}/read` | Mark a private conversation as read | 401 |
+
+Real-time messages (rooms, games, friend notifications and chat) go through a WebSocket at `wss://<host>/ws` (session cookie required). Their format, every message type, the error and close codes, and how to add a message handler are documented in [`docs/protocol.md`](docs/protocol.md).
 
 ### Known limitations
 
@@ -793,6 +817,10 @@ Real-time messages (rooms, games, and friend notifications) go through a WebSock
 - Browsers only play sound after a click or a key press on the page, so the sounds start after the first interaction.
 - The Terms of Service page does not exist yet, so the footer only links to the Privacy Policy.
 - In development without Docker, the frontend calls the backend directly (`http://localhost:8000`, with CORS enabled for the local frontend). With Docker, nginx serves the frontend and the API on a single origin.
+- Chat has no moderation, no blocking, no typing indicator and no read receipts yet (the advanced chat, module #13).
+- Messages are plain text: no formatting, no link previews and no images.
+- A user has one WebSocket at a time, so a second tab stops receiving live messages until it is reloaded.
+- The history of the global chat and of private conversations is never deleted automatically.
 
 ### Privacy Policy and Terms of Service
 
@@ -890,4 +918,11 @@ Real-time messages (rooms, games, and friend notifications) go through a WebSock
 		- Badge with the friend requests received on the "Amis" link; friends online in the lobby
 		- Navigation bar fits on 360 px phones with the new "Amis" link
 		- Module #9: every finished game saved, stats and match history endpoints (8 tests), stats and last games on the profile page
+13/12/2026:
+	mlorenzo:
+		- Chat: global, room and private channels, message storage, cursor-based pagination
+		- WebSocket handler chat.send with per-user rate limiting (5 messages per 5 seconds)
+		- REST routes: GET /api/chat/messages, GET /api/chat/conversations, POST /api/chat/dm/{id}/read
+		- Room history deleted on close and at startup; 38 automated tests (service, REST, WebSocket, room cleanup)
+		- README updated
 ```

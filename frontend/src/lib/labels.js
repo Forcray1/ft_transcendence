@@ -14,6 +14,10 @@ const SOCKET_ERRORS = {
   invalid_settings: "Ces réglages ne sont pas valides.",
   not_in_room: "Tu n'es dans aucune room.",
   rate_limited: "Doucement ! Trop de messages d'un coup.",
+  invalid_channel: "Cette conversation n'existe pas.",
+  invalid_content: "Un message fait de 1 à 500 caractères.",
+  cannot_message_self: "Tu ne peux pas t'écrire à toi-même.",
+  user_not_found: "Utilisateur introuvable.",
   not_connected: "Pas de connexion au serveur. Réessaie dans un instant.",
   timeout: "Le serveur ne répond pas. Réessaie.",
 };

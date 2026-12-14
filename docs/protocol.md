@@ -346,7 +346,7 @@ Decided (tech lead, day 7):
 - Origin check on the handshake (4403), one socket per user (4409), `system.ping`, close codes 1001/1009/1013.
 
 Still open:
-- Chat (`chat.*`) and game invites (modules #12 and #13) will be added here by their owners, in the same format.
+- Game invitations in the chat (module #13) will be added here by their owner, in the same format.
 
 ## 10. Presence (module #11)
 
@@ -402,3 +402,41 @@ Each handler pushes the same notifications as above to the other party.
 **Crossed requests:** if both users send a request to each other, the second `friend.send_request`
 auto-accepts the first one; the reply's `relationship` is `"friends"` and the other party
 receives `friend.request_accepted` instead of `friend.request_received`.
+
+## 12. Chat (module #12)
+
+A message is **stored**, then **delivered**. Sending uses the socket; reading the history uses
+REST (`GET /api/chat/messages`).
+
+### Channels
+
+The name of a channel, as a client writes it:
+
+| Channel | Who receives it |
+|---|---|
+| `global` | every connected user |
+| `room:K3F9X2` | the members of the room (players and spectators): its WebSocket group `room:K3F9X2` (upper or lower case) |
+| `dm:<user id>` | a private conversation with that user |
+
+For a private conversation, a client always names **the other person**: the same conversation
+is `dm:<bob's id>` for alice and `dm:<alice's id>` for bob.
+
+### Messages
+
+| Direction | Type | Payload |
+|---|---|---|
+| client → server | `chat.send` | `{ "channel": "global", "content": "hello" }`: 1 to 500 characters, spaces around are removed |
+| server → client | `chat.message` | `{ "id": "<uuid>", "channel": "...", "sender": { "id", "display_name", "avatar_url" }, "kind": "text", "content": "hello", "room_code": null, "created_at": "..." }` |
+
+- The **sender** receives the `chat.message` as the **answer** to their `chat.send`: it carries
+  the `id` of the request, and confirms that the message was stored. Everybody else receives
+  the same message without an `id`. So `client.request("chat.send", ...)` resolves with the
+  stored message, or rejects with the error.
+- Errors answer the request `id`: `bad_message` (invalid payload), `invalid_channel`,
+  `not_in_room` (a room you are not in), `cannot_message_self`, `user_not_found`,
+  `rate_limited` (5 messages per 5 seconds, on top of the 20 messages per second of section 6).
+- Rooms: the room layer joins every member (player or spectator) to the group `room:<CODE>`
+  (`manager.join`). Chat relies on that membership: nobody writes in, or reads, a room they
+  are not in. When the last member leaves, `rooms.leave` calls `chat.delete_room_history`; at
+  startup, `chat.purge_room_histories` deletes the chat of rooms that no longer exist.
+- `kind` is `text`. Game invitations (`game_invite`, module #13) will use the same message.

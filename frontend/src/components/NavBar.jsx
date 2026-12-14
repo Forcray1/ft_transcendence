@@ -1,5 +1,6 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useChat } from "../context/ChatContext";
 import { useFriends } from "../context/FriendsContext";
 import Avatar from "./Avatar";
 import { DoorIcon, LogoMark } from "./icons";
@@ -16,6 +17,7 @@ const navLink = ({ isActive }) =>
 export default function NavBar() {
   const { user, logout } = useAuth();
   const { requests } = useFriends();
+  const { unread: chatUnread } = useChat();
   const navigate = useNavigate();
   const pending = requests.incoming.length;
 
@@ -45,6 +47,17 @@ export default function NavBar() {
                 <span className="absolute -top-2.5 -right-4 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-heart px-1 text-[11px] leading-none font-bold text-ink-deep tabular-nums ring-2 ring-panel">
                   {pending > 9 ? "9+" : pending}
                   <span className="sr-only"> demande{pending > 1 ? "s" : ""} d'ami</span>
+                </span>
+              )}
+            </span>
+          </NavLink>
+          <NavLink to="/chat" className={navLink}>
+            <span className="relative">
+              Chat
+              {chatUnread > 0 && (
+                <span className="absolute -top-2.5 -right-4 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-heart px-1 text-[11px] leading-none font-bold text-ink-deep tabular-nums ring-2 ring-panel">
+                  {chatUnread > 9 ? "9+" : chatUnread}
+                  <span className="sr-only"> message{chatUnread > 1 ? "s" : ""} non lu{chatUnread > 1 ? "s" : ""}</span>
                 </span>
               )}
             </span>

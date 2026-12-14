@@ -1,9 +1,11 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import ConnectionBanner from "./components/ConnectionBanner";
+import ChatToast from "./components/ChatToast";
 import Footer from "./components/Footer";
 import NavBar from "./components/NavBar";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { useAuth } from "./context/AuthContext";
+import ChatPage from "./pages/ChatPage";
 import EditProfilePage from "./pages/EditProfilePage";
 import FriendsPage from "./pages/FriendsPage";
 import LobbyPage from "./pages/LobbyPage";
@@ -20,6 +22,8 @@ const PRIVATE_ROUTES = [
   { path: "/profile/:name", page: <ProfilePage /> },
   { path: "/settings/profile", page: <EditProfilePage /> },
   { path: "/friends", page: <FriendsPage /> },
+  { path: "/chat", page: <ChatPage /> },
+  { path: "/chat/dm/:name", page: <ChatPage /> },
 ];
 
 export default function App() {
@@ -29,6 +33,7 @@ export default function App() {
     <div className="flex min-h-screen flex-col">
       <NavBar />
       {user && <ConnectionBanner />}
+      {user && <ChatToast />}
       {/* Wide enough for the lobby and the game; narrow pages set their own max width. */}
       <main className="mx-auto my-8 w-full max-w-6xl flex-1 px-4 sm:my-12 sm:px-6">
         <Routes>

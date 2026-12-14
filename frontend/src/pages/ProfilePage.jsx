@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { dmPath } from "../api/chat";
 import { getUser, profilePath } from "../api/users";
 import FriendButton from "../components/FriendButton";
 import ProfileCard from "../components/ProfileCard";
@@ -66,6 +67,11 @@ export default function ProfilePage() {
           </Link>
         )}
         {!isMe && <FriendButton userId={profile.id} />}
+        {!isMe && (
+          <Link to={dmPath(profile.display_name)} className={ui.buttonSmall}>
+            Envoyer un message
+          </Link>
+        )}
       </ProfileCard>
       <PlayerRecord displayName={profile.display_name} />
     </div>

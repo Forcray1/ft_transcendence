@@ -37,6 +37,9 @@ const MESSAGES = {
   cannot_accept_own_request: "Tu ne peux pas accepter ta propre demande.",
   not_pending: "Cette demande n'est plus en attente.",
   not_friends: "Vous n'êtes pas amis.",
+  invalid_channel: "Cette conversation n'existe pas.",
+  not_in_room: "Tu n'es pas dans cette room.",
+  message_not_found: "Message introuvable.",
 };
 const DEFAULT_MESSAGE = "Une erreur est survenue. Réessaie.";
 

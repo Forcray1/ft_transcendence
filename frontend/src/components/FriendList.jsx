@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { dmPath } from "../api/chat";
 import { removeFriend } from "../api/friends";
 import * as ui from "../lib/ui";
 import OnlineStatus from "./OnlineStatus";
@@ -68,9 +70,14 @@ export default function FriendList({ friends, onChange }) {
                   </button>
                 </>
               ) : (
-                <button type="button" className={ui.buttonSmall} onClick={() => setConfirmingId(friend.id)}>
-                  Retirer
-                </button>
+                <>
+                  <Link to={dmPath(friend.display_name)} className={ui.buttonSmall}>
+                    Message
+                  </Link>
+                  <button type="button" className={ui.buttonSmall} onClick={() => setConfirmingId(friend.id)}>
+                    Retirer
+                  </button>
+                </>
               )}
             </UserRow>
           ))}
