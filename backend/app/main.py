@@ -20,6 +20,7 @@ from app.core.errors import register_error_handlers
 from app.game.resources import preload as preload_game_data
 from app.game.rooms import rooms
 from app.services import chat as chat_service
+from app.services import gamification as gamification_service
 from app.ws.endpoint import router as ws_endpoint
 from app.ws.manager import manager as ws_manager
 
@@ -34,11 +35,21 @@ def _purge_room_chats() -> None:
         logger.exception("could not delete the chat of the old rooms")
 
 
+def _sync_achievements() -> None:
+    try:
+        with SessionLocal() as db:
+            gamification_service.sync_catalog(db)
+    except Exception:
+        logger.exception("could not update the achievement catalog")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Rooms live in memory: after a restart none exists, so the chat of the old
     # rooms (module #12) is deleted. A failure here must never stop the server.
     await run_in_threadpool(_purge_room_chats)
+    # Module #10: the achievements defined in code, copied into the database.
+    await run_in_threadpool(_sync_achievements)
     # Dictionary and syllable pools (about 1.5 s, once per process), so the
     # first room.start does not wait for them.
     await run_in_threadpool(preload_game_data)

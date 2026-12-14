@@ -33,6 +33,7 @@ from app.game.resources import get_dictionary, get_syllable_pool
 from app.game.syllables import DIFFICULTY_BANDS
 from app.models.common import utcnow
 from app.services import chat as chat_service
+from app.services import gamification as gamification_service
 from app.services import matches as matches_service
 from app.ws.connection import WsUser
 from app.ws.manager import manager
@@ -358,11 +359,13 @@ class RoomRegistry:
     def _save_match(self, room: Room, result: dict[str, Any]) -> None:
         """
         Module #9: keep the finished game for the statistics and match history.
-        A database error is logged and never breaks the room.
+        Module #10: then give the players their XP and achievements, and tell
+        each one privately (game.rewards). A database error is logged and never
+        breaks the room; a failed reward never loses the saved match.
         """
         try:
             with SessionLocal() as db:
-                matches_service.save_match(
+                match = matches_service.save_match(
                     db,
                     room_code=room.id,
                     settings=room.settings.to_dict(),
@@ -370,8 +373,17 @@ class RoomRegistry:
                     ended_at=utcnow(),
                     result=result,
                 )
+                try:
+                    rewards = gamification_service.reward_match(db, match, result)
+                except Exception:
+                    db.rollback()
+                    logger.exception("room %s: the rewards could not be given", room.id)
+                    return
         except Exception:
             logger.exception("room %s: the match could not be saved", room.id)
+            return
+        for user_id, payload in rewards.items():
+            manager.send(user_id, "game.rewards", payload)
 
     async def _tick_loop(self, room: Room, game: Game) -> None:
         """Make the bomb explode on time. Stops when the game is over or gone."""
