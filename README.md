@@ -945,4 +945,6 @@ Real-time messages (rooms, games, friend notifications and chat) go through a We
 	elsahin:
 		- Module #10 backend: XP and levels, 11 achievements (catalog in code, synced at startup), leaderboard by XP or wins, private game.rewards after each game, 26 tests
 		- Module #10 interface: rewards at the end of a game, level and achievements on the profile, leaderboard page, level in the navigation bar
+	mlorenzo:
+		- Modification of privacy policy and terms
 ```

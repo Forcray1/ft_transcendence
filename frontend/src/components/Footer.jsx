@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 
 // Links shown at the bottom of every page, logged in or not.
-// When the Terms of Service page exists, add: { to: "/terms", label: "Conditions d'utilisation" }
-const LINKS = [{ to: "/privacy", label: "Politique de confidentialité" }];
+const LINKS = [
+  { to: "/terms", label: "Conditions d'utilisation" },
+  { to: "/privacy", label: "Politique de confidentialité" },
+];
 
 export default function Footer() {
   return (
