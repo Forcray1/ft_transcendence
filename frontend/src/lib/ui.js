@@ -25,6 +25,10 @@ export const buttonSecondary =
   "shadow-[0_5px_0_var(--color-ink-deep)] hover:bg-raised " +
   "active:shadow-[0_2px_0_var(--color-ink-deep)]";
 
+// Discreet action, without a frame, next to bigger buttons: Block on a profile.
+export const buttonQuiet =
+  `${buttonBase} h-12 px-3 text-sm font-medium text-muted hover:text-danger`;
+
 // Smaller secondary button, for the navbar and tight rows.
 export const buttonSmall =
   `${buttonBase} h-10 px-4 border-2 border-line bg-panel text-sm font-medium text-fg ` +

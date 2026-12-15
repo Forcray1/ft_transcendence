@@ -6,6 +6,7 @@ import { parseServerDate } from "../lib/dates";
 import { socketErrorMessage } from "../lib/labels";
 import * as ui from "../lib/ui";
 import ChatMessage from "./ChatMessage";
+import { ArrowRightIcon } from "./icons";
 
 const MAX_LENGTH = 500;
 const TYPING_SEND_MS = 2000; // at most one "I am typing" signal every 2 s
@@ -44,7 +45,8 @@ function dayLabel(text) {
 
 // One conversation: the stored history, the live messages, and the send box.
 //   channel      "global", "room:K3F9X2" or "dm:<other user's id>"
-//   title        the heading
+//   title        the heading (and the name of the message list for screen readers)
+//   header       optional: shown in place of the title (the private conversation's header)
 //   partnerId    for a private conversation: the other user's id (to mark it as read)
 //   onActivity   called when the unread counts may have changed
 //   heightClass  height of the message list (Tailwind classes)
@@ -52,6 +54,7 @@ function dayLabel(text) {
 export default function ChatPanel({
   channel,
   title,
+  header = null,
   partnerId,
   onActivity,
   heightClass = "h-[50vh] min-h-72",
@@ -212,6 +215,7 @@ export default function ChatPanel({
   }
 
   const connected = status === "open";
+  const typingText = typingLabel(Object.values(typing));
   const messageItems = [];
   let previousDay = "";
   messages.forEach((message) => {
@@ -233,28 +237,41 @@ export default function ChatPanel({
 
   return (
     <section className={`${ui.panel} flex flex-col gap-4 p-4! sm:p-5!`}>
-      <h2 className={ui.h2}>{title}</h2>
+      {header ?? <h2 className={ui.h2}>{title}</h2>}
 
-      <ul
-        ref={listRef}
-        onScroll={onScroll}
-        aria-live="polite"
-        aria-label={`Messages : ${title}`}
-        className={`${heightClass} flex flex-col gap-3 overflow-y-auto rounded-2xl border-2 border-line bg-ink-deep p-3`}
-      >
-        {hasMore && (
-          <li className="text-center">
-            <button type="button" onClick={loadOlder} className={ui.link}>
-              Charger les messages plus anciens
-            </button>
-          </li>
-        )}
-        {loading && <li className="text-center text-muted">Chargement...</li>}
-        {!loading && !error && messages.length === 0 && (
-          <li className="m-auto text-center text-muted">Aucun message pour l'instant. Dis bonjour !</li>
-        )}
-        {messageItems}
-      </ul>
+      <div className="relative">
+        <ul
+          ref={listRef}
+          onScroll={onScroll}
+          aria-live="polite"
+          aria-label={`Messages : ${title}`}
+          className={`${heightClass} flex flex-col gap-3 overflow-y-auto rounded-2xl border-2 border-line bg-ink-deep p-3`}
+        >
+          {hasMore && (
+            <li className="text-center">
+              <button type="button" onClick={loadOlder} className={ui.link}>
+                Charger les messages plus anciens
+              </button>
+            </li>
+          )}
+          {loading && <li className="text-center text-muted">Chargement...</li>}
+          {!loading && !error && messages.length === 0 && (
+            <li className="m-auto text-center text-muted">
+              {disabledReason ? "Aucun message." : "Aucun message pour l'instant. Dis bonjour !"}
+            </li>
+          )}
+          {messageItems}
+        </ul>
+
+        {/* Over the bottom of the list, so nothing moves when it appears. */}
+        <p aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+          {typingText && (
+            <span className="rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">
+              {typingText}
+            </span>
+          )}
+        </p>
+      </div>
 
       {error && (
         <p role="alert" className={ui.errorText}>
@@ -263,17 +280,12 @@ export default function ChatPanel({
       )}
       {!connected && <p className="text-sm text-muted">Connexion au serveur...</p>}
 
-      {/* Always rendered, with a fixed height, so the page does not jump. */}
-      <p className="h-5 text-sm text-muted" aria-live="polite">
-        {typingLabel(Object.values(typing))}
-      </p>
-
       {disabledReason ? (
         <p className="rounded-xl border-2 border-dashed border-line p-3 text-center text-muted">
           {disabledReason}
         </p>
       ) : (
-        <form onSubmit={onSubmit} className="flex gap-2">
+        <form onSubmit={onSubmit} className="flex gap-3">
           <label htmlFor={`chat-input-${channel}`} className="sr-only">
             Message
           </label>
@@ -287,8 +299,15 @@ export default function ChatPanel({
             disabled={!connected}
             className={ui.input}
           />
-          <button type="submit" disabled={!connected || !draft.trim()} className={ui.buttonSmallPrimary}>
-            Envoyer
+          {/* Same height as the input, like the "Rejoindre" form of the lobby.
+              On phones, only an arrow: the word would leave no room to type. */}
+          <button
+            type="submit"
+            disabled={!connected || !draft.trim()}
+            className={`${ui.button} shrink-0 max-sm:px-4`}
+          >
+            <span className="max-sm:sr-only">Envoyer</span>
+            <ArrowRightIcon size={20} className="sm:hidden" />
           </button>
         </form>
       )}

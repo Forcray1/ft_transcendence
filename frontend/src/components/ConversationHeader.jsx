@@ -8,8 +8,9 @@ import * as ui from "../lib/ui";
 import Avatar from "./Avatar";
 import BlockButton from "./BlockButton";
 
-// The top of a private conversation: who it is (a link to their profile), the
-// invitation to play, and the block button. `block` is the result of useBlocked.
+// The top of a private conversation, inside the chat card (ChatPanel's `header`):
+// who it is (a link to their profile), the invitation to play, and the block
+// button. `block` is the result of useBlocked.
 export default function ConversationHeader({ partner, block }) {
   const { client, status } = useSocket();
   const navigate = useNavigate();
@@ -32,28 +33,31 @@ export default function ConversationHeader({ partner, block }) {
   }
 
   return (
-    <header className={`${ui.panel} flex flex-wrap items-center gap-3 p-4! sm:p-4!`}>
-      <Link
-        to={profilePath(partner.display_name)}
-        className="flex min-w-0 flex-1 items-center gap-3 hover:text-lilac"
-      >
-        <Avatar src={partner.avatar_url} name={partner.display_name} size={44} className="size-11" />
-        <span className="min-w-0">
-          <span className="block truncate font-medium">{partner.display_name}</span>
-          <span className="block text-sm text-muted">Voir le profil</span>
-        </span>
-      </Link>
-      <button
-        type="button"
-        onClick={invite}
-        disabled={status !== "open" || inviting || block.blocked !== false}
-        className={ui.buttonSmallPrimary}
-      >
-        Inviter à jouer
-      </button>
-      <BlockButton block={block} />
+    <header className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <Link to={profilePath(partner.display_name)} className="shrink-0" tabIndex={-1} aria-hidden="true">
+          <Avatar src={partner.avatar_url} name={partner.display_name} size={44} className="size-11" />
+        </Link>
+        <div className="min-w-0">
+          <h2 className={`${ui.h2} truncate`}>{partner.display_name}</h2>
+          <Link to={profilePath(partner.display_name)} className="text-sm text-muted hover:text-lilac">
+            Voir le profil
+          </Link>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={invite}
+          disabled={status !== "open" || inviting || block.blocked !== false}
+          className={ui.buttonSmallPrimary}
+        >
+          Inviter à jouer
+        </button>
+        <BlockButton block={block} />
+      </div>
       {error && (
-        <p role="alert" className={`${ui.errorText} w-full text-sm`}>
+        <p role="alert" className={`${ui.errorText} text-sm`}>
           {error}
         </p>
       )}

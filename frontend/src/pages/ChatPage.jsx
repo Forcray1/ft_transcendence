@@ -14,7 +14,7 @@ import * as ui from "../lib/ui";
 export default function ChatPage() {
   const { name } = useParams(); // undefined on /chat
   const { user } = useAuth();
-  const [conversations, setConversations] = useState([]);
+  const [conversations, setConversations] = useState(null); // null while loading
   const [partner, setPartner] = useState(null);
   const [partnerError, setPartnerError] = useState(null);
   // Did I block the other person? (Nothing is loaded on the global chat.)
@@ -59,40 +59,47 @@ export default function ChatPage() {
     panel = <ChatPanel channel="global" title="Chat général" onActivity={loadConversations} />;
   } else if (partnerError) {
     panel = (
-      <p role="alert" className={ui.errorText}>
+      <p role="alert" className={`${ui.panel} text-center ${ui.errorText}`}>
         {partnerError}
       </p>
     );
   } else if (!partner) {
-    panel = <p className={ui.muted}>Chargement...</p>;
+    panel = (
+      <p className={`${ui.panel} text-center text-muted`} aria-live="polite">
+        Chargement...
+      </p>
+    );
   } else if (partner.id === user.id) {
     panel = (
-      <p role="alert" className={ui.errorText}>
+      <p role="alert" className={`${ui.panel} text-center ${ui.errorText}`}>
         Tu ne peux pas t'écrire à toi-même.
       </p>
     );
   } else {
+    // One card: who it is at the top (it replaces the title), the messages below.
     panel = (
-      <div className="flex flex-col gap-4">
-        <ConversationHeader partner={partner} block={block} />
-        <ChatPanel
-          key={partner.id}
-          channel={`dm:${partner.id}`}
-          title={`Discussion avec ${partner.display_name}`}
-          partnerId={partner.id}
-          onActivity={loadConversations}
-          disabledReason={
-            block.blocked ? "Tu as bloqué cet utilisateur : débloque-le pour lui écrire." : null
-          }
-        />
-      </div>
+      <ChatPanel
+        key={partner.id}
+        channel={`dm:${partner.id}`}
+        title={`Discussion avec ${partner.display_name}`}
+        header={<ConversationHeader partner={partner} block={block} />}
+        partnerId={partner.id}
+        onActivity={loadConversations}
+        disabledReason={
+          block.blocked ? "Tu as bloqué cet utilisateur : débloque-le pour lui écrire." : null
+        }
+      />
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className={ui.h1}>Chat</h1>
-      <div className="grid gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className="flex flex-col gap-8">
+      <header>
+        <h1 className={ui.h1}>Chat</h1>
+        <p className="mt-2 text-muted">Parle à tout le monde dans le chat général, ou à un joueur en privé.</p>
+      </header>
+      {/* grid-cols-1 on phones: without it, a long preview in the list widens the page. */}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
         <ConversationList conversations={conversations} />
         <div className="min-w-0">{panel}</div>
       </div>

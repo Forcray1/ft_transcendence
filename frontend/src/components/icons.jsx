@@ -104,7 +104,19 @@ export const SoundOffIcon = (props) => (
   </Icon>
 );
 
-// The app's mark: a syllable ring with its fuse spark.
+// The chat (module #12): a speech bubble, and the cross that closes a notification.
+export const ChatIcon = (props) => (
+  <Icon {...props}>
+    <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
+  </Icon>
+);
+
+export const CloseIcon = (props) => (
+  <Icon {...props}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);
+
 // Achievements and the leaderboard (module #10).
 export const TrophyIcon = (props) => (
   <Icon {...props}>
@@ -120,6 +132,7 @@ export const LockIcon = (props) => (
   </Icon>
 );
 
+// The app's mark: a syllable ring with its fuse spark.
 export function LogoMark({ size = 28 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">

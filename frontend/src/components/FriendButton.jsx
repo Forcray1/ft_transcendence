@@ -66,11 +66,12 @@ export default function FriendButton({ userId }) {
       return "none";
     });
 
-  if (relationship === null) return error ? <p role="alert" className={ui.errorText}>{error}</p> : null;
+  if (relationship === null) return error ? <p role="alert" className={`${ui.errorText} w-full`}>{error}</p> : null;
   if (relationship === "self") return null;
 
+  // `contents`: the buttons join the row of the profile page (next to "Message").
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+    <div className="contents">
       {relationship === "none" && (
         <button type="button" className={ui.button} onClick={add} disabled={busy}>
           <PlusIcon />
@@ -81,7 +82,7 @@ export default function FriendButton({ userId }) {
       {relationship === "request_sent" && (
         <>
           <span className={ui.muted}>Demande envoyée</span>
-          <button type="button" className={ui.buttonSmall} onClick={cancel} disabled={busy}>
+          <button type="button" className={ui.buttonSecondary} onClick={cancel} disabled={busy}>
             Annuler la demande
           </button>
         </>
@@ -106,7 +107,7 @@ export default function FriendButton({ userId }) {
           </span>
           <button
             type="button"
-            className={ui.buttonSmall}
+            className={ui.buttonSecondary}
             onClick={() => setConfirming(true)}
             disabled={busy}
           >
@@ -118,12 +119,12 @@ export default function FriendButton({ userId }) {
       {relationship === "friends" && confirming && (
         <>
           <span>Retirer cet ami ?</span>
-          <button type="button" className={ui.buttonSmall} onClick={remove} disabled={busy}>
+          <button type="button" className={ui.buttonSecondary} onClick={remove} disabled={busy}>
             Oui, retirer
           </button>
           <button
             type="button"
-            className={ui.buttonSmall}
+            className={ui.buttonSecondary}
             onClick={() => setConfirming(false)}
             disabled={busy}
           >
@@ -132,7 +133,7 @@ export default function FriendButton({ userId }) {
         </>
       )}
 
-      {error && <p role="alert" className={ui.errorText}>{error}</p>}
+      {error && <p role="alert" className={`${ui.errorText} w-full`}>{error}</p>}
     </div>
   );
 }

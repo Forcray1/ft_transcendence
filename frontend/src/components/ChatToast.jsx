@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { dmPath } from "../api/chat";
 import { useChat } from "../context/ChatContext";
 import Avatar from "./Avatar";
+import { CloseIcon } from "./icons";
 
 const AUTO_DISMISS_MS = 5000;
 
@@ -27,31 +28,37 @@ function ToastItem({ toast, onDismiss }) {
   const preview =
     message.content.length > 60 ? `${message.content.slice(0, 60)}…` : message.content;
 
+  // Flat colors and a hard shadow, like the cards and buttons of the site.
   return (
-    <div className="animate-rise flex max-w-xs items-start gap-3 rounded-2xl border-2 border-line bg-panel p-3 shadow-[0_4px_16px_#0a0613]">
+    <div className="animate-rise flex w-80 max-w-full items-start gap-3 rounded-2xl border-2 border-primary bg-panel p-3 shadow-[0_5px_0_var(--color-ink-deep)]">
       <Avatar
         src={sender?.avatar_url ?? null}
         name={sender?.display_name ?? "?"}
-        size={36}
-        className="size-9 shrink-0"
+        size={40}
+        className="size-10 shrink-0"
       />
       <Link
         to={to}
         onClick={() => onDismiss(toast.id)}
-        className="min-w-0 flex-1 hover:opacity-80 transition-opacity"
+        className="group min-w-0 flex-1"
       >
-        <p className="truncate text-sm font-medium text-fg">
-          {sender?.display_name ?? "Utilisateur supprimé"}
+        <p className="flex items-baseline gap-2">
+          <span className="truncate font-medium text-fg group-hover:text-lilac">
+            {sender?.display_name ?? "Utilisateur supprimé"}
+          </span>
+          <span className="shrink-0 text-xs text-muted">
+            {message.channel === "global" ? "Chat général" : "Message privé"}
+          </span>
         </p>
-        <p className="line-clamp-2 text-xs text-muted">{preview}</p>
+        <p className="line-clamp-2 text-sm text-muted [overflow-wrap:anywhere]">{preview}</p>
       </Link>
       <button
         type="button"
         onClick={() => onDismiss(toast.id)}
-        className="shrink-0 text-muted transition hover:text-fg"
+        className="-m-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-raised hover:text-fg"
         aria-label="Fermer"
       >
-        <span aria-hidden="true" className="text-xs">✕</span>
+        <CloseIcon size={16} />
       </button>
     </div>
   );
@@ -67,7 +74,7 @@ export default function ChatToast() {
 
   return (
     <div
-      className="fixed bottom-4 left-4 z-50 flex flex-col gap-2"
+      className="fixed bottom-4 left-4 z-50 flex max-w-[calc(100vw-2rem)] flex-col gap-3"
       aria-live="polite"
       aria-label="Nouveaux messages"
     >
