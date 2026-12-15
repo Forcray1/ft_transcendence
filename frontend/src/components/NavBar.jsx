@@ -72,9 +72,6 @@ export default function NavBar() {
             <span className="sm:hidden">Top</span>
             <span className="hidden sm:inline">Classement</span>
           </NavLink>
-          <NavLink to="/settings/profile" className={navLink}>
-            Paramètres
-          </NavLink>
         </nav>
 
         <Link

@@ -1,14 +1,28 @@
 *This project has been created as part of the 42 curriculum by zakburak, avauclai, elsahin, mlorenzo.*
 
-# Project name
+# [TO FILL: project name]
 
 ## Description
 
 ### Goal
 
+A real-time multiplayer word game for the browser, in French. In turn, each player receives a syllable and must type a word that contains it, before a hidden timer makes the bomb explode. A player who fails loses a life, and the last player standing wins. Around the game, the site offers accounts, friends, chat, statistics, levels and a leaderboard, so that people have a reason to meet and come back.
+
 ### Overview
 
+The project was built by four students as the final project of the 42 Common Core. The frontend is a React 18 single-page application (Vite, Tailwind CSS 4). The backend is a FastAPI application on Python 3.12, with a SQLAlchemy ORM and a PostgreSQL 16 database (SQLite for local development and tests). Everything real-time (rooms, game, chat, online status) goes through one WebSocket, `wss://<host>/ws`. The whole stack starts with a single command (`make up`), behind an nginx reverse proxy that serves the site over HTTPS only. The game rules run on the server, which is the only authority on the state of a game.
+
 ### Key features
+
+- Game rooms, public or private, with a code and an invitation link: up to 16 players plus spectators, customizable settings (lives, turn duration, difficulty) with defaults.
+- Remote play with reconnection: a player who loses the connection or refreshes keeps their place for 30 seconds.
+- Accounts with secure sign-up and login, profile, avatar upload and a default avatar.
+- Friends with live online status, and a friends list in the lobby.
+- Chat: global, per room and private conversations, with stored history, unread counters and notifications.
+- Advanced chat: blocking users, typing indicator, game invitations from a conversation, and access to profiles from the chat.
+- Game statistics and match history on each profile.
+- Gamification: XP and levels, achievements and a leaderboard.
+- A French interface, with public Privacy Policy and Terms of Service pages linked in the footer.
 
 ---
 
@@ -205,6 +219,14 @@ docker compose logs -f backend
 
 - AI (Claude Code) was used as an assistant on the frontend: to speed up the Tailwind setup, to generate design proposals that the team chose from, to help write the lobby and game screens, and to check the pages in a browser. I decided what to build, how it should look and feel, and in which language, and I read, tested and adapted the code before committing it.
 
+#### zakburak:
+
+- [TO FILL: how AI was used, for which tasks and which parts of the project]
+
+#### avauclai:
+
+- [TO FILL: how AI was used, for which tasks and which parts of the project]
+
 ---
 
 ## Team Information
@@ -228,6 +250,20 @@ docker compose logs -f backend
 
 - **Role(s):** Project Manager (PM) / Scrum Master, Developer
 - **Responsibilities:** Organizes team meetings and planning sessions, tracks progress and deadlines, ensures team communication, and manages risks and blockers. Develops authentication and user management, friends, chat and advanced chat features, and writes the Privacy Policy, Terms of Service and README.
+
+---
+
+## Project Management
+
+**Organization of the work.** The plan is in `orga.md`. The 13 modules are grouped into four areas, each with an owner: A, zakburak (real-time sockets, framework, ORM, infrastructure); B, avauclai (web game, multiplayer, remote players and reconnection, game customization); C, elsahin (spectator mode, game statistics, gamification, the frontend); D, mlorenzo (user management, user interaction, advanced chat, authentication, legal pages, README). Each shared task (Docker and HTTPS, database schema, authentication, frontend shell, legal pages, concurrency safety) has an owner and a different reviewer. The work was planned in three phases: foundations and a first vertical slice, then the major modules and the modules that depend on them, then the last minor modules, polish and evaluation preparation. A check of the mandatory part was planned at the end of the first and second phases.
+
+**Git workflow.** The `main` branch holds the project, and a push to the `production` branch deploys it (see "Deployment to the production server"). The WebSocket message format and the API conventions were written down early (`docs/protocol.md`).
+
+**Meetings:** [TO FILL: how often the team met, and how]
+
+**Tools used for project management:** [TO FILL: GitHub Issues, Trello, a shared document...]
+
+**Communication channels:** [TO FILL: Discord, Slack...]
 
 ---
 
@@ -530,12 +566,12 @@ Design choices:
 | 7 | Game customization | Minor | 1 | avauclai |
 | 8 | Spectator mode | Minor | 1 | elsahin |
 | 9 | Game stats + match history | Minor | 1 | elsahin |
-| 10 | Gamification | Minor | 1 | |
+| 10 | Gamification | Minor | 1 | elsahin |
 | 11 | Standard user management | Major | 2 | mlorenzo |
 | 12 | User interaction (chat, profile, friends) | Major | 2 | mlorenzo |
 | 13 | Advanced chat | Minor | 1 | mlorenzo |
 
-**Total points:**
+**Total points:** 20 (7 major modules = 14 points, 6 minor modules = 6 points). The subject requires 14.
 
 ### Justification and implementation
 
@@ -770,6 +806,7 @@ Friends: search users by display name, send, accept, decline and cancel friend r
 - `docs/protocol.md` section 12, Privacy Policy and README updated for chat.
 - Advanced chat (#13): blocks (service, REST and rules in chat delivery/history), typing indicator (`chat.typing`), game invitations (`chat.invite`), conversation header and blocked-users list, with 21 automated tests.
 - `docs/protocol.md` section 13 and README advanced-chat sections updated.
+- Privacy Policy and Terms of Service: two public pages in French, linked in the footer, written from what the code stores.
 
 **Challenges and how they were solved:**
 - *Tests could not import the application:* the Makefile sits at the repository root while the code lives in `backend/`, so Python could not find the `app` package. Solved by adding `backend/` to `PYTHONPATH` in the Makefile.
@@ -858,12 +895,11 @@ Real-time messages (rooms, games, friend notifications and chat) go through a We
 - The HTTPS certificate is self-signed, so browsers show a warning that must be accepted once.
 - Avatars are stored on the server's disk (`MEDIA_DIR`, the `media` volume with Docker). Animated GIFs keep only their first frame.
 - Uploads are not rate limited yet.
-- Games are not saved yet: the result is shown at the end, but there is no match history or stats (module #9).
 - Someone who joins or reconnects in the middle of a turn does not know when it started: for that turn only, their fuse speeds up later than it should.
 - Browsers only play sound after a click or a key press on the page, so the sounds start after the first interaction.
-- The Terms of Service page does not exist yet, so the footer only links to the Privacy Policy.
+- There is no account deletion button: the team deletes an account on request (see the Privacy Policy).
 - In development without Docker, the frontend calls the backend directly (`http://localhost:8000`, with CORS enabled for the local frontend). With Docker, nginx serves the frontend and the API on a single origin.
-- Chat has no moderation and no read receipts yet.
+- Chat has no moderation tools: the team removes content by hand.
 - Messages are plain text: no formatting, no link previews and no images.
 - A user has one WebSocket at a time, so a second tab stops receiving live messages until it is reloaded.
 - The history of the global chat and of private conversations is never deleted automatically.
@@ -873,7 +909,16 @@ Real-time messages (rooms, games, friend notifications and chat) go through a We
 
 ### Privacy Policy and Terms of Service
 
+Both pages are public (no login needed), in French like the rest of the interface, and linked in the footer of every page:
+
+- Privacy Policy: `/privacy` (`frontend/src/pages/PrivacyPage.jsx`)
+- Terms of Service: `/terms` (`frontend/src/pages/TermsPage.jsx`)
+
+Their content describes what the code does: the data stored for each feature, who can see it, how long it is kept, the session cookie, and what happens when an account is deleted (there is no deletion button: it is done by the team on request). The values that depend on the hosting and on the team (hosting, log retention, contact, license) are constants at the top of each file.
+
 ### License
+
+[TO FILL: license of the project's code]
 
 ### Credits
 
@@ -982,4 +1027,10 @@ Real-time messages (rooms, games, friend notifications and chat) go through a We
 		- Module #13 backend: blocks service and REST routes, chat delivery/history filtering, chat.typing and chat.invite handlers, 21 tests
 		- Module #13 frontend: block button, blocked users list, conversation header, typing indicator, invitation card and profile access from chat avatars
 		- docs/protocol.md section 13, README and privacy policy updated for advanced chat
+		- Privacy Policy and Terms of Service pages in French, linked in the footer
+15/12/2026:
+	mlorenzo:
+		- Route and footer link of the Terms of Service page, gamification added to the legal pages
+		- README: description, project management, total points, known limitations
+		- cleaned repetitive windows (paramètre in the navbar wich is exactly the same as edit profile)
 ```

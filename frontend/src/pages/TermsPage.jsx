@@ -81,6 +81,11 @@ export default function TermsPage() {
         envoyés en peu de temps, taille des images (2 Mo) et des messages (500 caractères). Elles
         protègent le site et tous ses utilisateurs.
       </p>
+      <p>
+        Votre niveau, vos succès et votre place au classement sont visibles par les autres
+        utilisateurs connectés. Un résultat obtenu en trichant ou en enfreignant ces conditions
+        peut être supprimé.
+      </p>
 
       <h2>5. Vos contenus</h2>
       <p>

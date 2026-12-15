@@ -47,7 +47,7 @@ class MessageOut(BaseModel):
             room_code=message.room_code,
             created_at=message.created_at,
         )
-
+                                
 
 class MessagesOut(BaseModel):
     messages: list[MessageOut]  # oldest first

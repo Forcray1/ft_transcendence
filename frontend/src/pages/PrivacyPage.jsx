@@ -121,6 +121,11 @@ export default function PrivacyPage() {
               <td>À la fin de chaque partie</td>
               <td>Calculer vos statistiques et afficher votre historique de parties</td>
             </tr>
+            <tr>
+              <td>Points d'expérience (XP) et succès débloqués, avec leur date de déblocage (votre niveau est calculé à partir de vos XP)</td>
+              <td>À la fin de chaque partie</td>
+              <td>Afficher votre niveau et vos succès, et construire le classement des joueurs</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -150,10 +155,18 @@ export default function PrivacyPage() {
               <td>Personne, nous compris (seule une empreinte irréversible est stockée)</td>
             </tr>
             <tr>
-              <td>Pseudo, biographie, « membre depuis », statistiques et historique de parties</td>
+              <td>Pseudo, biographie, « membre depuis », statistiques, historique de parties, niveau et succès</td>
               <td>
                 Les autres utilisateurs connectés, sur votre page de profil. Votre pseudo et votre
                 avatar apparaissent aussi quand quelqu'un cherche un utilisateur par son nom
+              </td>
+            </tr>
+            <tr>
+              <td>Classement</td>
+              <td>
+                Les autres utilisateurs connectés. Il montre, pour chaque joueur qui a joué au moins
+                une partie : son rang, son pseudo, son avatar, ses XP, son niveau, son nombre de
+                victoires et son nombre de parties jouées
               </td>
             </tr>
             <tr>
@@ -227,7 +240,7 @@ export default function PrivacyPage() {
               <td>Exécution du service que vous avez demandé (article 6, 1, b)</td>
             </tr>
             <tr>
-              <td>Gérer vos amis, vos parties et vos statistiques</td>
+              <td>Gérer vos amis, vos parties, vos statistiques, votre niveau, vos succès et le classement</td>
               <td>Exécution du service que vous avez demandé (article 6, 1, b)</td>
             </tr>
             <tr>
@@ -317,6 +330,13 @@ export default function PrivacyPage() {
             <tr>
               <td>Signaux d'écriture</td>
               <td>Non conservés : ils sont transmis en direct puis oubliés</td>
+            </tr>
+            <tr>
+              <td>XP, niveau et succès</td>
+              <td>
+                Tant que votre compte existe : ils sont supprimés avec lui, et vous disparaissez du
+                classement
+              </td>
             </tr>
             <tr>
               <td>Parties et statistiques</td>

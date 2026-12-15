@@ -15,6 +15,7 @@ import PrivacyPage from "./pages/PrivacyPage";
 import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
 import RoomPage from "./pages/RoomPage";
+import TermsPage from "./pages/TermsPage";
 
 // Pages that need a logged-in user.
 const PRIVATE_ROUTES = [
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="/register" element={<RegisterPage />} />
           {/* Public legal pages: not wrapped in ProtectedRoute, and before the "*" route */}
           <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           {PRIVATE_ROUTES.map(({ path, page }) => (
             <Route key={path} path={path} element={<ProtectedRoute>{page}</ProtectedRoute>} />
           ))}
