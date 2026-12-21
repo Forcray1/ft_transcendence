@@ -3,19 +3,18 @@ import { LEGAL_TEXT } from "../lib/legalText";
 import * as ui from "../lib/ui";
 
 // Conditions d'utilisation. Page publique : elle s'ouvre sans être connecté.
-//
-// Tout ce qui est écrit ici est vérifié dans le code du projet. Il ne reste à compléter à la
-// main que les valeurs "[TO FILL: ...]" ci-dessous (cherche "TO FILL" dans ce fichier).
-const CONTACT_EMAIL = "martinlorenzo0802@gmail.com"; // [TO FILL: vérifier que c'est bien l'adresse de contact de l'équipe]
-const LAST_UPDATED = "14/12/2026";
-const SITE_NAME = "[TO FILL: nom du projet / du jeu]";
-const SITE_DOMAIN = "transcendance.codeky.fr"; // [TO FILL: vérifier le nom de domaine public]
+
+const CONTACT_EMAIL = "martinlorenzo0802@gmail.com";
+const LAST_UPDATED = "21/12/2026";
+const SITE_NAME = "ft_transcendance";
+const SITE_DOMAIN = "transcendance.codeky.fr";
 const END_OF_SERVICE =
-  "[TO FILL: jusqu'à quand le service reste en ligne, par exemple « jusqu'à la fin de l'évaluation du projet »]";
-const CODE_LICENSE = "[TO FILL: licence du code source, ou « tous droits réservés »]";
+  "N/A";
+const CODE_LICENSE = "tous droits réservés";
 const REPORT_ABUSE =
-  "[TO FILL: comment signaler un abus : une adresse e-mail dédiée, ou le même contact que ci-dessus]";
-const COURTS = "[TO FILL: tribunaux compétents, par exemple ceux du lieu de résidence de l'utilisateur]";
+  "martinlorenzo0802@gmail.com";
+const COURTS =
+  "les tribunaux français compétents selon les règles de droit applicables, notamment ceux du lieu de résidence de l'utilisateur";
 
 export default function TermsPage() {
   return (

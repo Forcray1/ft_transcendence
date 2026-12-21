@@ -1,6 +1,6 @@
 *This project has been created as part of the 42 curriculum by zakburak, avauclai, elsahin, mlorenzo.*
 
-# [TO FILL: project name]
+# ft_transcendance
 
 ## Description
 
@@ -259,11 +259,11 @@ docker compose logs -f backend
 
 **Git workflow.** The `main` branch holds the project, and a push to the `production` branch deploys it (see "Deployment to the production server"). The WebSocket message format and the API conventions were written down early (`docs/protocol.md`).
 
-**Meetings:** [TO FILL: how often the team met, and how]
+**Meetings:** A call each week to look the advencements of the past week
 
-**Tools used for project management:** [TO FILL: GitHub Issues, Trello, a shared document...]
+**Tools used for project management:** github
 
-**Communication channels:** [TO FILL: Discord, Slack...]
+**Communication channels:** A Discord server
 
 ---
 
@@ -918,7 +918,9 @@ Their content describes what the code does: the data stored for each feature, wh
 
 ### License
 
-[TO FILL: license of the project's code]
+## License
+
+All rights reserved. The source code and associated design are the property of the project team.
 
 ### Credits
 
@@ -1033,4 +1035,8 @@ Their content describes what the code does: the data stored for each feature, wh
 		- Route and footer link of the Terms of Service page, gamification added to the legal pages
 		- README: description, project management, total points, known limitations
 		- cleaned repetitive windows (paramètre in the navbar wich is exactly the same as edit profile)
+21/12/2026:
+	mlorenzo:
+		- Finished terms and privacy policy
+		- Completed the missing parts of the README
 ```

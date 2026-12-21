@@ -3,19 +3,17 @@ import { LEGAL_TEXT } from "../lib/legalText";
 import * as ui from "../lib/ui";
 
 // Politique de confidentialité. Page publique : elle s'ouvre sans être connecté.
-//
-// Tout ce qui est écrit ici a été vérifié dans le code du projet. Il ne reste à compléter
-// à la main que les valeurs "[TO FILL: ...]" ci-dessous (cherche "TO FILL" dans ce fichier).
-const CONTACT_EMAIL = "martinlorenzo0802@gmail.com"; // [TO FILL: vérifier que c'est bien l'adresse de contact de l'équipe]
+
+const CONTACT_EMAIL = "martinlorenzo0802@gmail.com";
 const LAST_UPDATED = "14/12/2026";
-const SITE_DOMAIN = "transcendance.codeky.fr"; // [TO FILL: vérifier le nom de domaine public]
+const SITE_DOMAIN = "transcendance.codeky.fr";
 const HOSTING =
-  "[TO FILL: qui exploite le serveur, et dans quel pays il se trouve. Le README dit : serveur de l'équipe « zekypi », un Raspberry Pi]";
-const LOG_RETENTION = "[TO FILL: durée de conservation des journaux Caddy et nginx, par exemple 30 jours]";
-const BACKUPS = "[TO FILL: y a-t-il des sauvegardes de la base ? Fréquence et durée de conservation]";
+  "serveur de l'équipe « zekypi », un Raspberry Pi]";
+const LOG_RETENTION = "30 jours]";
+const BACKUPS = "None";
 const END_OF_PROJECT =
-  "[TO FILL: ce que deviennent les données à la fin du projet, par exemple « la base de données est supprimée le JJ/MM/AAAA »]";
-const OUTSIDE_EU = "[TO FILL: confirmer qu'aucune donnée n'est transférée hors de l'Union européenne]";
+  "N/A";
+const OUTSIDE_EU = "Aucune donnée n'est transférée hors de l'Union européenne]";
 
 export default function PrivacyPage() {
   return (
