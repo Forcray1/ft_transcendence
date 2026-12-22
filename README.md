@@ -225,7 +225,7 @@ docker compose logs -f backend
 
 #### avauclai:
 
-- [TO FILL: how AI was used, for which tasks and which parts of the project]
+- AI (Claude Code) was used to think through the architecture of my part (game engine, rooms, reconnection), to answer questions about technical choices, and to help me connect my part to the work of the others and understand their code better. It was also used to review the state of the project and to draft my sections of this README.
 
 ---
 
@@ -640,17 +640,21 @@ The game interface (elsahin, see the Features List) is connected to the server t
 
 #### 5. Multiplayer 3+
 
+**Why:** a word game with a bomb is a party game: the pressure comes from watching the turn go around the table and from outlasting several opponents. With only two players, there is no elimination order and no real ranking.
+
 **Implemented so far:** rooms on the WebSocket layer (`backend/app/game/rooms.py`, messages in `app/ws/handlers/rooms.py` and `game.py`). A room is created with a 6-character code (no ambiguous characters such as 0/O or 1/I/L), and others join it with the code or the `/room/<code>` link. A room can be public, so it appears in the live lobby list, or private. It holds up to 16 players plus spectators. The creator is the host: only the host changes the settings and starts the game, and if the host leaves, the oldest member becomes host. Each room runs one game at a time, with a fixed turn order that skips eliminated players, and every member receives the same events at the same time. Someone who joins while a game is running becomes a spectator until the next game.
 
 Concurrency: the server runs a single asyncio event loop, and every method that reads or changes a room is synchronous (no `await` inside). Each call therefore runs from start to end before any other message is handled. Each room has a single authoritative state, and two words sent at the same moment are processed one after the other, so they cannot corrupt the game. The bomb timer and the grace periods run as background tasks that check the room again after each wait.
 
-The interface (lobby, waiting room, game, game over) is connected to it (elsahin). Complete games were played locally with 2 and 3 players. The room layer is covered by 18 automated tests (creating and joining a room, full room, host change, a full turn, an explosion through to the end of the game, leaving during a game).
+The interface (lobby, waiting room, game, game over) is connected to it (elsahin). Complete games were played locally with 2 and 3 players. The room layer is covered by 20 automated tests (creating and joining a room, full room, host change, a full turn, an explosion through to the end of the game, leaving during a game).
 
 **Still to do for this module:** the demo of the subject: a game with 3 or 4 players on different browsers and machines.
 
 **Member:** avauclai
 
 #### 6. Remote players + reconnection
+
+**Why:** friends rarely sit at the same computer, so the game must work between distant machines. Over a real network, a refresh or a short connection loss is common, and it should not cost a player the game.
 
 **Implemented so far:** players are on different machines and play over `wss://`; the site is online at https://transcendance.codeky.fr. When a member's socket closes (refresh, closed tab, lost network), they keep their place in the room for 30 seconds and are shown as offline to the others. The game goes on in the meantime, so their bomb can still explode. If they come back within 30 seconds, the room's full state (`room.state`, with the game `snapshot`) is sent to them, the others see them online again, and they keep playing. After 30 seconds they are removed from the room, and in a running game they are eliminated (`remove_player`). A second tab replaces the first one (close code 4409), so a player never controls the same seat twice. In the browser, the WebSocket client reconnects on its own and shows a banner while the connection is lost (elsahin). Both cases, coming back in time and being removed, are covered by automated tests.
 
@@ -659,6 +663,8 @@ The interface (lobby, waiting room, game, game over) is connected to it (elsahin
 **Member:** avauclai
 
 #### 7. Game customization
+
+**Why:** a group of beginners and a group of regular players do not want the same game. Lives, turn duration and syllable difficulty change its length and its pressure, and the defaults let anyone start without configuring anything.
 
 **Implemented:** each room has its own settings (`RoomSettings` in `backend/app/game/rooms.py`), with defaults that are used when nothing is changed: lives (default 2, from 1 to 10), minimum and maximum turn duration (default 10 to 20 seconds, from 3 to 120), and syllable difficulty (easy, medium or hard, default medium). The room's visibility (public or private) can also be changed. Only the host can change them, with `room.settings`, and only between games. The server checks every value and refuses invalid ones (`invalid_settings`). The form is in the waiting room (`frontend/src/components/game/RoomSettings.jsx`, elsahin), and the lobby shows each public room's lives and difficulty.
 
@@ -757,7 +763,14 @@ Friends: search users by display name, send, accept, decline and cancel friend r
 - Game settings with validation, for game customization.
 - 77 automated tests for the game (words, syllables, game rules and the real word list).
 - WebSocket protocol for rooms and games (`docs/protocol.md`).
-- Room layer (`backend/app/game/rooms.py`, `app/ws/handlers/rooms.py` and `game.py`): rooms with a code and a link, public and private rooms, live lobby list, host, players and spectators, room settings, one running game per room with its bomb timer, 30-second reconnection grace period, one authoritative state per room. 18 automated tests.
+- Room layer (`backend/app/game/rooms.py`, `app/ws/handlers/rooms.py` and `game.py`): rooms with a code and a link, public and private rooms, live lobby list, host, players and spectators, room settings, one running game per room with its bomb timer, 30-second reconnection grace period, one authoritative state per room. 20 automated tests.
+
+**Challenges and how they were solved:**
+- *Testing a game that depends on time and chance:* a hidden random timer, a random first player and random syllables make tests slow and unpredictable. Solved by never reading the clock in the engine (the caller passes the current time) and by injecting the random generator, so a test can use a fixed seed and make the bomb explode without waiting.
+- *Two actions at the same moment:* two words, or a word and the explosion, can arrive together. Solved by making every room operation synchronous on the single event loop, so they run one after the other. The engine also checks the timer before the word, so a word that arrives after the deadline is always too late.
+- *Refresh or real departure:* when a socket closes, the server cannot tell a refresh from a player who left. Solved with a 30-second grace period handled by the room layer: the engine only eliminates the player once it is over. The bomb keeps running meanwhile, so disconnecting does not save a player from an explosion.
+- *Syllables without an answer:* a rare syllable could be nearly impossible to play. Solved by only drawing syllables found in at least 50 words of the list, even in hard mode.
+- *Accents and word forms:* players type fast and often skip accents. Solved by applying the same normalization to the word list and to the submitted words, and by keeping plurals, feminines and conjugated verbs in the list.
 
 ### elsahin
 
