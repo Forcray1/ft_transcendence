@@ -1,10 +1,32 @@
 import { DIFFICULTY_LABEL } from "../../lib/labels";
-import { Heart } from "../icons";
+import { CheckIcon, Heart } from "../icons";
 
 // Settings of the next game (module #7). The host changes them between games
 // (room.settings); everyone else sees them. Limits: docs/protocol.md, Settings.
 const LIVES = { min: 1, max: 10 };
 const TURN_SECONDS = [3, 5, 8, 10, 12, 15, 20, 25, 30, 45, 60, 90, 120];
+
+// Ready-made games: every setting at once. "Classique" is the server's default.
+const PRESETS = [
+  {
+    name: "Rapide",
+    description: "Une seule vie, ça va vite",
+    settings: { lives: 1, min_turn_seconds: 5, max_turn_seconds: 10, difficulty: "medium" },
+  },
+  {
+    name: "Classique",
+    description: "Équilibré, pour commencer",
+    settings: { lives: 2, min_turn_seconds: 10, max_turn_seconds: 20, difficulty: "medium" },
+  },
+  {
+    name: "Survie",
+    description: "5 vies, syllabes rares",
+    settings: { lives: 5, min_turn_seconds: 5, max_turn_seconds: 15, difficulty: "hard" },
+  },
+];
+
+const matches = (preset, settings) =>
+  Object.entries(preset.settings).every(([key, value]) => settings[key] === value);
 
 const selectClass =
   "rounded-lg border-2 border-line bg-ink-deep px-2 py-1.5 text-sm text-fg focus:border-primary focus:outline-none";
@@ -14,7 +36,11 @@ export default function RoomSettings({ room, editable, onChange }) {
 
   return (
     <section className="rounded-3xl border-2 border-line bg-panel p-5">
-      <h2 className="mb-4 font-display text-sm tracking-widest text-muted">Réglages</h2>
+      <h2 className="mb-4 flex items-baseline justify-between gap-3">
+        <span className="font-display text-sm tracking-widest text-muted">Réglages</span>
+        {!editable && <span className="text-sm font-medium text-lilac">{presetName(settings)}</span>}
+      </h2>
+      {editable && <Presets settings={settings} onChange={onChange} />}
       <dl className="flex flex-col gap-4 text-sm">
         <Row label="Vies">
           {editable ? (
@@ -125,6 +151,40 @@ export default function RoomSettings({ room, editable, onChange }) {
         <p className="mt-4 text-xs text-muted">Une room privée n'apparaît pas dans la liste : partage son lien.</p>
       )}
     </section>
+  );
+}
+
+const presetName = (settings) => PRESETS.find((preset) => matches(preset, settings))?.name ?? "Personnalisé";
+
+// One click for a whole kind of game. The rows below change one setting at a time.
+function Presets({ settings, onChange }) {
+  return (
+    <div
+      className="mb-5 flex flex-col gap-2 border-b-2 border-line pb-5"
+      role="group"
+      aria-label="Parties prêtes à jouer"
+    >
+      {PRESETS.map((preset) => {
+        const active = matches(preset, settings);
+        return (
+          <button
+            key={preset.name}
+            type="button"
+            onClick={() => onChange(preset.settings)}
+            aria-pressed={active}
+            className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2 text-left transition ${
+              active ? "border-primary bg-primary/15" : "border-line bg-ink-deep hover:border-primary"
+            }`}
+          >
+            <span className="min-w-0 flex-1">
+              <span className={`block font-display text-sm ${active ? "text-lilac" : ""}`}>{preset.name}</span>
+              <span className="block text-xs text-muted">{preset.description}</span>
+            </span>
+            {active && <CheckIcon size={18} className="shrink-0 text-lilac" />}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

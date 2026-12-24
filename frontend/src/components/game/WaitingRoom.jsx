@@ -1,18 +1,17 @@
 import Avatar from "../Avatar";
-import { EyeIcon, Heart, UsersIcon } from "../icons";
+import { EyeIcon, ReplayIcon, UsersIcon } from "../icons";
 import * as ui from "../../lib/ui";
 import RewardCard from "../gamification/RewardCard";
+import GameResult from "./GameResult";
 
-const MIN_PLAYERS = 2; // the server refuses room.start below this (not_enough_players)
 const MAX_PLAYERS = 16;
 
 // The room between two games: who is there, the result of the last game,
-// and the start button for the host.
-export default function WaitingRoom({ room, meId, isHost, memberOf, lastResult, rewards, onRole, onStart }) {
+// and the start button for the host. canStart: there are enough players.
+export default function WaitingRoom({ room, meId, isHost, canStart, memberOf, lastResult, rewards, onRole, onStart }) {
   const players = room.members.filter((m) => m.role === "player");
   const spectators = room.members.filter((m) => m.role === "spectator");
   const myRole = room.members.find((m) => m.id === meId)?.role;
-  const canStart = players.length >= MIN_PLAYERS;
   const hostName = memberOf(room.host).display_name;
 
   return (
@@ -77,9 +76,10 @@ export default function WaitingRoom({ room, meId, isHost, memberOf, lastResult, 
           {isHost ? (
             <>
               <button type="button" onClick={onStart} disabled={!canStart} className={ui.button}>
-                Lancer la partie
+                {lastResult && canStart && <ReplayIcon size={18} />}
+                {lastResult && canStart ? "Revanche" : "Lancer la partie"}
               </button>
-              {!canStart && <p className="text-sm text-muted">Il faut au moins {MIN_PLAYERS} joueurs.</p>}
+              {!canStart && <p className="text-sm text-muted">Il faut au moins 2 joueurs.</p>}
             </>
           ) : (
             <p className="text-sm text-muted">En attente de {hostName}, l'hôte, pour lancer la partie...</p>
@@ -87,51 +87,5 @@ export default function WaitingRoom({ room, meId, isHost, memberOf, lastResult, 
         </div>
       </section>
     </div>
-  );
-}
-
-// Final ranking of the last game (payload of game.over).
-function GameResult({ result, memberOf, meId }) {
-  const stats = Object.fromEntries(result.players.map((p) => [p.id, p]));
-  const winner = memberOf(result.winner);
-  const iWon = result.winner === meId;
-
-  return (
-    <section className="animate-rise rounded-2xl border-2 border-fuse/40 bg-ink-deep p-5 motion-reduce:animate-none">
-      <p className="text-sm font-medium tracking-[0.2em] text-fuse uppercase">Partie terminée</p>
-      <div className="mt-4 flex items-center gap-4">
-        <Avatar
-          src={winner.avatar_url}
-          name={winner.display_name}
-          size={64}
-          className="ring-4 ring-fuse ring-offset-4 ring-offset-ink-deep"
-        />
-        <p className="font-display text-2xl sm:text-3xl">
-          {iWon ? "Tu as gagné !" : `${winner.display_name} gagne !`}
-        </p>
-      </div>
-      <ol className="mt-5 flex flex-col gap-2">
-        {result.ranking.map((playerId, index) => (
-          <li
-            key={playerId}
-            // The rows arrive one after the other, after the card itself.
-            className="flex animate-rise items-center gap-3 text-sm motion-reduce:animate-none"
-            style={{ animationDelay: `${200 + index * 90}ms` }}
-          >
-            <span className="w-6 font-display text-lilac">{index + 1}</span>
-            <span className={`flex-1 truncate ${playerId === meId ? "font-bold" : ""}`}>
-              {memberOf(playerId).display_name}
-            </span>
-            <span className="flex items-center gap-1 tabular-nums text-muted">
-              <Heart size={12} full={(stats[playerId]?.lives ?? 0) > 0} />
-              {stats[playerId]?.lives ?? 0}
-            </span>
-            <span className="w-16 text-right tabular-nums text-lilac">
-              {stats[playerId]?.words ?? 0} mot{(stats[playerId]?.words ?? 0) > 1 ? "s" : ""}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

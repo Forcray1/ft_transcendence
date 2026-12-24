@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import DemoRound from "../components/game/DemoRound";
+import RulesButton from "../components/game/RulesButton";
 import { ArrowRightIcon, EyeIcon, Heart, PlusIcon, UsersIcon } from "../components/icons";
 import Avatar from "../components/Avatar";
 import { StatusDot } from "../components/UserRow";
@@ -62,6 +63,9 @@ export default function LobbyPage() {
             À chaque tour, une syllabe. Tape vite un mot qui la contient. Trop lent, tu perds une vie.
             Le dernier en vie gagne.
           </p>
+          <div className="mt-5">
+            <RulesButton label="Règles du jeu" />
+          </div>
           {/* Too wide for a phone: the text above already explains the game */}
           <div className="mt-10 hidden sm:block">
             <DemoRound />

@@ -6,13 +6,25 @@
 // before that is skipped. Sound only adds to what the screen already shows.
 
 const MUTED_KEY = "ft_sound_muted";
-const VOLUME = 0.5; // master volume, kept moderate (headphones, open space)
+const VOLUME_KEY = "ft_sound_volume";
+const DEFAULT_VOLUME = 65; // percent, kept moderate (headphones, open space)
 
 let ctx = null;
 let master = null;
 let noiseBuffer = null;
 let muted = localStorage.getItem(MUTED_KEY) === "1";
+let volume = readVolume();
 const listeners = new Set();
+
+function readVolume() {
+  const saved = localStorage.getItem(VOLUME_KEY);
+  const value = Number(saved);
+  return saved !== null && value >= 0 && value <= 100 ? value : DEFAULT_VOLUME;
+}
+
+// Ears hear loudness on a curve: with a straight line, most of the slider
+// would sound the same.
+const masterGain = () => 0.9 * (volume / 100) ** 1.4;
 
 function unlock() {
   if (!ctx) {
@@ -24,7 +36,7 @@ function unlock() {
     soften.type = "lowpass";
     soften.frequency.value = 4500;
     master = ctx.createGain();
-    master.gain.value = VOLUME;
+    master.gain.value = masterGain();
     master.connect(soften).connect(ctx.destination);
     // One second of white noise, reused by the explosion.
     noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -57,8 +69,9 @@ function tone({ freq, to, type = "square", start = 0, dur = 0.12, gain = 0.2 }) 
   osc.stop(t + dur + 0.05);
 }
 
-// A burst of filtered noise: from bright to dull, like a blast.
-function noise({ start = 0, dur = 0.6, gain = 0.5, from = 2000, to = 80 }) {
+// A burst of filtered noise: from bright to dull, like a blast. `attack`: how
+// long it takes to reach its full volume (a whoosh rather than a blast).
+function noise({ start = 0, dur = 0.6, gain = 0.5, from = 2000, to = 80, attack = 0 }) {
   const t = ctx.currentTime + start;
   const src = ctx.createBufferSource();
   src.buffer = noiseBuffer;
@@ -67,7 +80,12 @@ function noise({ start = 0, dur = 0.6, gain = 0.5, from = 2000, to = 80 }) {
   filter.frequency.setValueAtTime(from, t);
   filter.frequency.exponentialRampToValueAtTime(to, t + dur);
   const env = ctx.createGain();
-  env.gain.setValueAtTime(gain, t);
+  if (attack) {
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(gain, t + attack);
+  } else {
+    env.gain.setValueAtTime(gain, t);
+  }
   env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(filter).connect(env).connect(master);
   src.start(t);
@@ -75,6 +93,7 @@ function noise({ start = 0, dur = 0.6, gain = 0.5, from = 2000, to = 80 }) {
 }
 
 const NOTE = { C5: 523.25, E5: 659.25, G5: 783.99, C6: 1046.5, G4: 392, E4: 329.63, C4: 261.63 };
+const MAX_STREAK_STEPS = 7; // the accepted sound stops rising after this many words in a row
 
 const SOUNDS = {
   // The game starts: three quick blips.
@@ -88,11 +107,33 @@ const SOUNDS = {
     tone({ freq: 880, type: "triangle", start, dur: 0.1, gain: 0.25 });
     tone({ freq: 1320, type: "triangle", start: start + 0.08, dur: 0.18, gain: 0.25 });
   },
-  // A word was accepted: a rising blip. Softer when it is someone else's.
-  accepted(mine) {
+  // A word was accepted: a rising blip, then the bomb thrown to the next
+  // player. Softer when it is someone else's. `streak`: words in a row, each
+  // one a semitone higher than the last.
+  accepted(mine, streak = 1) {
     const gain = mine ? 0.14 : 0.07;
-    tone({ freq: 520, to: 1040, dur: 0.1, gain });
-    tone({ freq: 1560, start: 0.07, dur: 0.1, gain: gain * 0.8 });
+    const pitch = 2 ** (Math.min(MAX_STREAK_STEPS, streak - 1) / 12);
+    tone({ freq: 520 * pitch, to: 1040 * pitch, dur: 0.1, gain });
+    tone({ freq: 1560 * pitch, start: 0.07, dur: 0.1, gain: gain * 0.8 });
+    noise({ start: 0.08, dur: 0.22, gain: 0.07, from: 500, to: 2600, attack: 0.1 });
+  },
+  // The fuse is burnt out, the bomb can explode any moment: one short hiss.
+  // Only once: no ticking, it would suggest that the time left is known.
+  danger(mine) {
+    const gain = mine ? 0.16 : 0.06;
+    noise({ dur: 0.35, gain, from: 4200, to: 900, attack: 0.03 });
+    tone({ freq: 240, to: 180, type: "triangle", start: 0.05, dur: 0.3, gain: gain * 0.9 });
+  },
+  // Only two players left: two low hits, after the "eliminated" sound.
+  duel() {
+    [0.95, 1.2].forEach((start) => {
+      tone({ freq: 98, to: 82, type: "triangle", start, dur: 0.3, gain: 0.3 });
+      tone({ freq: 196, type: "square", start, dur: 0.12, gain: 0.06 });
+    });
+  },
+  // Lets the player hear the volume they just chose.
+  volume() {
+    tone({ freq: 880, type: "triangle", dur: 0.12, gain: 0.25 });
   },
   // My word was refused: a short low buzz.
   rejected() {
@@ -140,8 +181,20 @@ export function setMuted(value) {
   for (const fn of listeners) fn();
 }
 
-// For useSyncExternalStore: re-render when the sound is muted or unmuted.
-export function subscribeMuted(fn) {
+// In percent, from 0 to 100.
+export function getVolume() {
+  return volume;
+}
+
+export function setVolume(value) {
+  volume = value;
+  localStorage.setItem(VOLUME_KEY, String(value));
+  if (master) master.gain.value = masterGain();
+  for (const fn of listeners) fn();
+}
+
+// For useSyncExternalStore: re-render when the sound settings change.
+export function subscribeSound(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }

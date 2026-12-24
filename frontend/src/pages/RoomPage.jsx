@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Avatar from "../components/Avatar";
 import ChatPanel from "../components/ChatPanel";
@@ -6,16 +6,21 @@ import GameBoard from "../components/game/GameBoard";
 import SyllableMatch from "../components/game/SyllableMatch";
 import RoomSettings from "../components/game/RoomSettings";
 import WaitingRoom from "../components/game/WaitingRoom";
-import { DoorIcon, EyeIcon, Heart, LinkIcon, SoundOffIcon, SoundOnIcon } from "../components/icons";
+import SoundControl from "../components/game/SoundControl";
+import RulesButton from "../components/game/RulesButton";
+import { CheckIcon, DoorIcon, EyeIcon, FlameIcon, Heart, LinkIcon } from "../components/icons";
 import { useAuth } from "../context/AuthContext";
 import { useSocket, useSocketEvent } from "../context/SocketContext";
-import { useGameSounds, useMuted } from "../hooks/useGameSounds";
+import { useGameSounds } from "../hooks/useGameSounds";
 import { useRoom } from "../hooks/useRoom";
+import { useTitle } from "../hooks/useTitle";
+import { formatSeconds } from "../lib/dates";
+import { MIN_STREAK } from "../lib/highlights";
 import { REJECT_REASON, socketErrorMessage } from "../lib/labels";
 import { normalizeRoomCode, roomPath } from "../lib/roomCode";
 import * as ui from "../lib/ui";
 
-const DEFAULT_AVATAR = "/api/media/defaults/default_avatar.svg";
+const MIN_PLAYERS = 2; // the server refuses room.start below this (not_enough_players)
 
 // A room: the waiting room between games, or the running game.
 // The URL can say ?as=spectator to join as a spectator (the "Regarder" button).
@@ -28,24 +33,19 @@ export default function RoomPage() {
   const roomId = normalizeRoomCode(code);
   const role = searchParams.get("as") === "spectator" ? "spectator" : "player";
 
-  const {
-    room,
-    joinError,
-    closed,
-    feed,
-    typing,
-    rejections,
-    usedWords,
-    lastResult,
-    rewards,
-    explosions,
-    finale,
-    endFinale,
-  } = useRoom(roomId, role);
+  const live = useRoom(roomId, role);
+  const { room, joinError, closed, known, feed, lastResult, rewards, finale, endFinale } = live;
   const [actionError, setActionError] = useState(null);
-  const [muted, setMuted] = useMuted();
-  useGameSounds(user.id);
   const [copied, setCopied] = useState(false);
+  useGameSounds(user.id, live.notice);
+
+  // The tab says when it is my turn: the game is often played next to a chat.
+  const running = room?.game;
+  const myTurn = running?.current_player === user.id;
+  useTitle(
+    running ? `Partie en cours · ${roomId}` : `Room ${roomId}`,
+    myTurn ? `À toi ! « ${running.syllable.toUpperCase()} »` : null,
+  );
 
   // Errors of what this page sends (room.start, room.settings...), shown a few seconds.
   useSocketEvent("error", (payload) => setActionError(socketErrorMessage(payload)));
@@ -84,11 +84,13 @@ export default function RoomPage() {
   }
 
   const members = Object.fromEntries(room.members.map((m) => [m.id, m]));
-  // A player who left during the game is no longer a member, but still in game.players.
+  // A player who left is no longer a member, but still in the game and its
+  // ranking: drawn as last seen. Unknown only if they left before we came.
   const memberOf = (id) =>
-    members[id] ?? { id, display_name: "Joueur parti", avatar_url: DEFAULT_AVATAR, connected: false };
+    members[id] ?? { id, display_name: "Joueur parti", ...known[id], connected: false, left: true };
   const spectators = room.members.filter((m) => m.role === "spectator");
   const isHost = room.host === user.id;
+  const canStart = room.members.filter((m) => m.role === "player").length >= MIN_PLAYERS;
   // The running game, or for a few seconds after it ends, the final board.
   const game = room.game ?? finale;
 
@@ -116,37 +118,42 @@ export default function RoomPage() {
     client.send("room.settings", changes);
   }
 
+  function start() {
+    client.send("room.start");
+  }
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <section className="flex flex-col overflow-hidden rounded-3xl border-2 border-line bg-panel">
-        <header className="flex flex-wrap items-center gap-3 border-b-2 border-line px-5 py-4">
-          <h1 className="font-display text-xl tracking-[0.15em] text-lilac">
+        {/* One line on a 360 px phone: icons only, and no spectators when there are none */}
+        <header className="flex flex-wrap items-center gap-1 border-b-2 border-line px-3 py-4 sm:gap-3 sm:px-5">
+          <h1 className="font-display tracking-[0.1em] text-lilac sm:text-xl sm:tracking-[0.15em]">
             <span className="sr-only">Room </span>
             {roomId}
           </h1>
-          <button type="button" onClick={copyLink} className={ui.buttonSmall} aria-label="Copier le lien d'invitation">
-            <LinkIcon size={16} />
-            {/* Icon only on phones, so the header stays on one line */}
+          <button
+            type="button"
+            onClick={copyLink}
+            className={`${ui.buttonSmall} max-sm:px-2.5`}
+            aria-label="Copier le lien d'invitation"
+          >
+            {copied ? <CheckIcon size={16} className="text-success" /> : <LinkIcon size={16} />}
             <span className="hidden sm:inline">{copied ? "Copié !" : "Inviter"}</span>
           </button>
           {room.visibility === "private" && (
-            <span className="rounded-full bg-raised px-2.5 py-1 text-xs text-muted">Privée</span>
+            <span className="hidden rounded-full bg-raised px-2.5 py-1 text-xs text-muted sm:inline">Privée</span>
           )}
           <Spectators spectators={spectators} />
+          <RulesButton settings={room.settings} />
+          <SoundControl />
           <button
             type="button"
-            onClick={() => setMuted(!muted)}
-            // A toggle: fixed name, its state says whether the sound is on.
-            aria-pressed={!muted}
-            aria-label="Son"
-            title={muted ? "Activer le son" : "Couper le son"}
-            className={`${ui.buttonSmall} px-3`}
+            onClick={leave}
+            className={`${ui.buttonSmall} max-sm:px-2.5`}
+            aria-label="Quitter la room"
           >
-            {muted ? <SoundOffIcon size={18} /> : <SoundOnIcon size={18} />}
-          </button>
-          <button type="button" onClick={leave} className={ui.buttonSmall}>
             <DoorIcon size={16} />
-            Quitter
+            <span className="hidden sm:inline">Quitter</span>
           </button>
         </header>
 
@@ -159,26 +166,24 @@ export default function RoomPage() {
         {game ? (
           <GameBoard
             game={game}
-            onSkip={endFinale}
+            live={live}
             settings={room.settings}
             memberOf={memberOf}
             meId={user.id}
-            typing={typing}
-            rejections={rejections}
-            usedWords={usedWords}
-            explosions={explosions}
-            rewards={rewards}
+            onSkip={endFinale}
+            onRematch={isHost && canStart ? start : null}
           />
         ) : (
           <WaitingRoom
             room={room}
             meId={user.id}
             isHost={isHost}
+            canStart={canStart}
             memberOf={memberOf}
             lastResult={lastResult}
             rewards={rewards}
             onRole={changeRole}
-            onStart={() => client.send("room.start")}
+            onStart={start}
           />
         )}
       </section>
@@ -188,7 +193,7 @@ export default function RoomPage() {
       <aside className="relative">
         {game ? (
           <div className="flex flex-col gap-6 lg:absolute lg:inset-0">
-            <Scoreboard game={game} memberOf={memberOf} />
+            <Scoreboard game={game} streaks={live.streaks} memberOf={memberOf} meId={user.id} />
             <Feed feed={feed} memberOf={memberOf} />
           </div>
         ) : (
@@ -213,7 +218,7 @@ function Spectators({ spectators }) {
   const label = `${count} spectateur${count > 1 ? "s" : ""}`;
   return (
     <span
-      className="ml-auto flex items-center gap-2 text-sm text-muted"
+      className={`ml-auto flex items-center gap-1 text-sm text-muted sm:gap-2 ${count === 0 ? "max-sm:w-0 max-sm:overflow-hidden" : ""}`}
       title={count ? spectators.map((m) => m.display_name).join(", ") : undefined}
     >
       <EyeIcon size={16} />
@@ -234,24 +239,65 @@ function Spectators({ spectators }) {
   );
 }
 
-function Scoreboard({ game, memberOf }) {
+// The players in the order of play; the one who is playing is highlighted.
+function Scoreboard({ game, streaks, memberOf, meId }) {
+  const listRef = useRef(null);
+  const currentRef = useRef(null);
+
+  // Many players: the list scrolls to the one who is playing. Only the list,
+  // never the page (scrollIntoView would move both).
+  useEffect(() => {
+    const [list, row] = [listRef.current, currentRef.current];
+    if (!row || list.scrollHeight <= list.clientHeight) return;
+    const top = row.offsetTop - list.offsetTop;
+    const hidden = top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight;
+    if (hidden) list.scrollTo({ top: top - list.clientHeight / 2 + row.offsetHeight / 2, behavior: "smooth" });
+  }, [game.current_player]);
+
   return (
     <section className="flex min-h-0 shrink-0 flex-col rounded-3xl border-2 border-line bg-panel p-5 lg:max-h-[60%]">
-      <h2 className="mb-4 font-display text-sm tracking-widest text-muted">Joueurs</h2>
-      <ol className="-mr-2 flex min-h-0 flex-col gap-3 overflow-y-auto pr-2">
+      <h2 className="mb-3 font-display text-sm tracking-widest text-muted">Joueurs</h2>
+      <ol ref={listRef} className="-mx-2 flex min-h-0 flex-col gap-1 overflow-y-auto">
         {game.players.map((player) => {
           const member = memberOf(player.id);
+          const current = player.id === game.current_player;
+          const streak = streaks[player.id] ?? 0;
           return (
-            <li key={player.id} className={`flex items-center gap-3 ${player.alive ? "" : "opacity-40"}`}>
-              <Avatar src={member.avatar_url} name={member.display_name} size={32} />
-              <span className={`flex-1 truncate text-sm font-medium ${player.alive ? "" : "line-through"}`}>
+            <li
+              key={player.id}
+              ref={current ? currentRef : undefined}
+              aria-current={current || undefined}
+              className={`flex items-center gap-2 rounded-xl px-2 py-1.5 transition-colors ${player.alive ? "" : "opacity-40"} ${
+                current ? "bg-raised" : ""
+              }`}
+            >
+              <Avatar
+                src={member.avatar_url}
+                name={member.display_name}
+                size={32}
+                className={current ? "ring-2 ring-fuse ring-offset-2 ring-offset-raised" : ""}
+              />
+              <span
+                className={`min-w-0 flex-1 truncate text-sm ${player.alive ? "" : "line-through"} ${
+                  player.id === meId ? "font-bold" : "font-medium"
+                }`}
+              >
                 {member.display_name}
               </span>
+              {streak >= MIN_STREAK && player.alive && (
+                <span
+                  className="flex items-center text-xs font-bold text-fuse tabular-nums"
+                  title={`${streak} mots d'affilée`}
+                >
+                  <FlameIcon size={13} />
+                  {streak}
+                </span>
+              )}
               <span className="flex items-center gap-1 text-sm tabular-nums text-muted" title="Vies">
                 <Heart size={12} full={player.lives > 0} />
                 {player.lives}
               </span>
-              <span className="w-16 text-right text-sm tabular-nums text-lilac" title="Mots joués">
+              <span className="w-14 text-right text-sm tabular-nums text-lilac" title="Mots joués">
                 {player.words} mot{player.words > 1 ? "s" : ""}
               </span>
             </li>
@@ -295,6 +341,11 @@ function Feed({ feed, memberOf }) {
               </span>
               {item.kind === "rejected" && (
                 <span className="shrink-0 text-xs text-muted">{REJECT_REASON[item.reason]}</span>
+              )}
+              {item.kind === "accepted" && item.ms !== null && (
+                <span className="ml-auto shrink-0 text-xs text-muted tabular-nums" title="Temps de réponse">
+                  {formatSeconds(item.ms)}
+                </span>
               )}
             </li>
           ))}

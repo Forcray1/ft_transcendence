@@ -34,3 +34,8 @@ export function formatDuration(seconds) {
   if (minutes === 0) return `${rest} s`;
   return rest ? `${minutes} min ${rest} s` : `${minutes} min`;
 }
+
+// Time to answer in a game: 1840 -> "1,8 s".
+export function formatSeconds(ms) {
+  return `${(ms / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
+}

@@ -33,12 +33,26 @@
   --color-danger: #ff6b81; /* error messages, invalid fields */
   --color-success: #5ee3a1; /* success messages, valid word */
 
-  /* Burning fuse around the syllable. It loops: the turn duration is hidden
-     (protocol section 4), so the UI never shows a countdown. */
-  --animate-fuse-spin: fuse-spin 1.4s linear infinite;
-  --animate-fuse-glow: fuse-glow 0.7s ease-in-out infinite alternate;
-  /* The bomb exploded: one quick shake. */
-  --animate-boom: boom 0.5s ease-out;
+  /* The text cursor of what a player is typing. */
+  --animate-caret: caret 0.5s ease-in-out infinite alternate;
+  /* The bomb: a new one drops in after an explosion. */
+  --animate-drop: drop 0.35s cubic-bezier(0.2, 1.5, 0.4, 1) 0.08s both;
+  /* The dots on the table's edge, moving toward the next player. */
+  --animate-march: march 0.7s linear infinite;
+  /* A seat: its turn begins, it is hit by the explosion, its player is out. */
+  --animate-turn: turn 0.35s ease-out;
+  --animate-hit: hit 0.5s ease-out;
+  --animate-stamp: stamp 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) 0.15s both;
+  /* The word a player just played: appears at their seat, then goes. */
+  --animate-played: played 1.7s ease-out both;
+  /* A small badge that appears or changes (streak, check mark). */
+  --animate-bump: bump 0.3s cubic-bezier(0.2, 1.6, 0.4, 1);
+  /* The last life of a player. */
+  --animate-heartbeat: heartbeat 1.1s ease-in-out infinite;
+  /* A ribbon across the table (a player is out, final duel). */
+  --animate-ribbon: ribbon 1.9s ease-in-out both;
+  /* With "reduce motion": shown for a moment, without moving. */
+  --animate-glimpse: glimpse 2.2s linear both;
   /* A life lost: the full heart grows and fades away over the empty one. */
   --animate-heart-pop: heart-pop 0.6s ease-out both;
   /* A word was refused: a short shake from side to side. */
@@ -47,9 +61,115 @@
   --animate-pop: pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 0.7s both;
   /* Content arriving on screen (game result, ranking rows). */
   --animate-rise: rise 0.45s ease-out both;
+  /* A step of the podium, growing from the ground. */
+  --animate-grow: grow 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
   /* One confetti piece; its duration, delay, drift and spin are set per piece. */
   --animate-confetti: confetti 2s ease-in both;
 
+  @keyframes caret {
+    from {
+      opacity: 0.3;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateY(-50px) scale(0.5);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes march {
+    to {
+      stroke-dashoffset: -14;
+    }
+  }
+  @keyframes turn {
+    40% {
+      transform: translateY(-7px) scale(1.08);
+    }
+  }
+  @keyframes hit {
+    15% {
+      transform: translate(-7px, 3px) rotate(-10deg);
+    }
+    35% {
+      transform: translate(6px, -3px) rotate(8deg);
+    }
+    60% {
+      transform: translate(-3px, 1px) rotate(-4deg);
+    }
+  }
+  @keyframes stamp {
+    from {
+      opacity: 0;
+      scale: 2.6;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+  @keyframes played {
+    0% {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+    12%,
+    75% {
+      opacity: 1;
+      transform: none;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes bump {
+    from {
+      scale: 0.4;
+    }
+  }
+  @keyframes heartbeat {
+    0%,
+    45%,
+    100% {
+      transform: scale(1);
+    }
+    15%,
+    32% {
+      transform: scale(1.3);
+    }
+  }
+  @keyframes ribbon {
+    0% {
+      opacity: 0;
+      transform: scaleY(0);
+    }
+    12%,
+    82% {
+      opacity: 1;
+      transform: none;
+    }
+    100% {
+      opacity: 0;
+      transform: scaleY(0);
+    }
+  }
+  @keyframes glimpse {
+    0%,
+    90% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
   @keyframes heart-pop {
     from {
       opacity: 1;
@@ -94,6 +214,11 @@
       transform: none;
     }
   }
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
   @keyframes confetti {
     0% {
       transform: translate(0, 0) rotate(0);
@@ -104,34 +229,6 @@
     100% {
       opacity: 0;
       transform: translate(var(--drift), 720px) rotate(var(--spin));
-    }
-  }
-
-  @keyframes fuse-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @keyframes boom {
-    0% {
-      transform: scale(1);
-    }
-    20% {
-      transform: scale(1.12) rotate(-4deg);
-    }
-    45% {
-      transform: scale(0.96) rotate(3deg);
-    }
-    100% {
-      transform: scale(1) rotate(0);
-    }
-  }
-  @keyframes fuse-glow {
-    from {
-      opacity: 0.55;
-    }
-    to {
-      opacity: 1;
     }
   }
 }
@@ -185,3 +282,50 @@
   }
 }
 
+@layer components {
+  /* A range input in the site's look: a flat violet bar and a round thumb.
+     --filled (a percentage) is set by the component. The parts of a slider can
+     only be styled with these selectors, one set per browser. */
+  .slider {
+    appearance: none;
+    height: 1.5rem;
+    background: transparent;
+    cursor: pointer;
+  }
+  .slider::-webkit-slider-runnable-track {
+    height: 0.5rem;
+    border-radius: 999px;
+    /* Two flat colors: the stops touch, it is not a gradient. */
+    background: linear-gradient(to right, var(--color-primary) var(--filled), var(--color-line) var(--filled));
+  }
+  .slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 1rem;
+    height: 1rem;
+    margin-top: -0.25rem;
+    border-radius: 999px;
+    background: var(--color-fg);
+  }
+  .slider::-moz-range-track {
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--color-line);
+  }
+  .slider::-moz-range-progress {
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--color-primary);
+  }
+  .slider::-moz-range-thumb {
+    width: 1rem;
+    height: 1rem;
+    border: none;
+    border-radius: 999px;
+    background: var(--color-fg);
+  }
+  .slider:focus-visible {
+    outline: 2px solid var(--color-lilac);
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+}

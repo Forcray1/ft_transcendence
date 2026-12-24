@@ -52,6 +52,8 @@ export const REJECT_REASON = {
   missing_syllable: "il manque la syllabe",
   not_a_word: "pas dans le dictionnaire",
   already_used: "déjà joué",
-  not_your_turn: "ce n'est pas ton tour",
+  // Only happens to a word that arrives after the explosion: the input sends
+  // nothing outside of the player's turn.
+  not_your_turn: "trop tard, la bombe a explosé",
   not_running: "pas de partie en cours",
 };

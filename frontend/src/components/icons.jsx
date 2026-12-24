@@ -132,6 +132,62 @@ export const LockIcon = (props) => (
   </Icon>
 );
 
+// The rules of the game.
+export const HelpIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.4 9.3a2.7 2.7 0 1 1 3.9 2.6c-.9.5-1.3 1-1.3 1.9M12 17h.01" />
+  </Icon>
+);
+
+// Play again with the same people.
+export const ReplayIcon = (props) => (
+  <Icon {...props}>
+    <path d="M4 12a8 8 0 1 0 2.6-5.9" />
+    <path d="M4 4v5h5" />
+  </Icon>
+);
+
+// The highlights of a game: the quickest answer, the longest word, the last bomb.
+export const BoltIcon = (props) => (
+  <Icon {...props}>
+    <path d="M13 3L5 13.5h6L10 21l8.5-11H12z" />
+  </Icon>
+);
+
+export const RulerIcon = (props) => (
+  <Icon {...props}>
+    <rect x="2.5" y="8" width="19" height="8" rx="1.5" />
+    <path d="M7 8v3M11 8v4M15 8v3M19 8v2" />
+  </Icon>
+);
+
+export const BombIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="10.5" cy="14" r="7" />
+    <path d="M15.5 9l2-2M17 6.5c.4-2 2.6-2.6 4-1.5" />
+  </Icon>
+);
+
+// Several words in a row without an explosion. Filled, like the hearts.
+export function FlameIcon({ size = 16, className = "" }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M12.5 2c.6 3.4-1 5-2.6 6.8C8.2 10.7 6 12.7 6 16a6 6 0 0 0 12 0c0-2.3-1-4.1-2.2-5.6-.3 1.2-.9 2-1.9 2.4.8-3.9-.2-8.1-1.4-10.8z" />
+    </svg>
+  );
+}
+
+// The winner.
+export function CrownIcon({ size = 24, className = "" }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M3 7.5l4.6 3.7L12 4l4.4 7.2L21 7.5 19.3 17H4.7z" />
+      <rect x="4.7" y="18.3" width="14.6" height="2.5" rx="1" />
+    </svg>
+  );
+}
+
 // The app's mark: a syllable ring with its fuse spark.
 export function LogoMark({ size = 28 }) {
   return (
