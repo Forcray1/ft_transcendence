@@ -1052,4 +1052,7 @@ All rights reserved. The source code and associated design are the property of t
 		- The game gets its name: FLOCKOMB (interface, browser tab, Terms of Service, API documentation, README)
 		- End of a game: highlights redesigned, the longest word in tiles, one card with a big value for each other fact
 		- Room chat moved from under the board to the side column, in a tab next to the last moves, with an unread badge
+	mlorenzo:
+		- Readme update
+		- Debugg check and full check for mandatories
 ```
