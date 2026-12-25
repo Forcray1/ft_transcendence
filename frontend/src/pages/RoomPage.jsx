@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Avatar from "../components/Avatar";
-import ChatPanel from "../components/ChatPanel";
 import GameBoard from "../components/game/GameBoard";
 import SyllableMatch from "../components/game/SyllableMatch";
+import RoomChat from "../components/game/RoomChat";
 import RoomSettings from "../components/game/RoomSettings";
 import WaitingRoom from "../components/game/WaitingRoom";
 import SoundControl from "../components/game/SoundControl";
@@ -124,7 +124,8 @@ export default function RoomPage() {
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <section className="flex flex-col overflow-hidden rounded-3xl border-2 border-line bg-panel">
+      {/* self-start: never stretched to the settings and the chat, the start button stays in view */}
+      <section className="flex flex-col self-start overflow-hidden rounded-3xl border-2 border-line bg-panel">
         {/* One line on a 360 px phone: icons only, and no spectators when there are none */}
         <header className="flex flex-wrap items-center gap-1 border-b-2 border-line px-3 py-4 sm:gap-3 sm:px-5">
           <h1 className="font-display tracking-[0.1em] text-lilac sm:text-xl sm:tracking-[0.15em]">
@@ -189,23 +190,22 @@ export default function RoomPage() {
       </section>
 
       {/* During a game, the side column takes the game's height and never makes
-          it taller (lg:absolute): the moves list scrolls inside instead. */}
+          it taller (lg:absolute): the chat and the moves scroll inside instead.
+          RoomChat stays at the same place in both cases, so it is never reset. */}
       <aside className="relative">
-        {game ? (
-          <div className="flex flex-col gap-6 lg:absolute lg:inset-0">
+        <div className={`flex flex-col gap-6 ${game ? "lg:absolute lg:inset-0" : ""}`}>
+          {game ? (
             <Scoreboard game={game} streaks={live.streaks} memberOf={memberOf} meId={user.id} />
-            <Feed feed={feed} memberOf={memberOf} />
-          </div>
-        ) : (
-          <RoomSettings room={room} editable={isHost} onChange={changeSettings} />
-        )}
+          ) : (
+            <RoomSettings room={room} editable={isHost} onChange={changeSettings} />
+          )}
+          <RoomChat
+            roomId={roomId}
+            meId={user.id}
+            moves={game ? <Feed feed={feed} memberOf={memberOf} /> : null}
+          />
+        </div>
       </aside>
-
-      {/* Module #12: the chat of the room (players and spectators). Its history is
-          deleted when the room closes. */}
-      <div className="lg:col-span-2">
-        <ChatPanel channel={`room:${roomId}`} title="Discussion de la room" heightClass="h-56" />
-      </div>
     </div>
   );
 }
@@ -255,7 +255,7 @@ function Scoreboard({ game, streaks, memberOf, meId }) {
   }, [game.current_player]);
 
   return (
-    <section className="flex min-h-0 shrink-0 flex-col rounded-3xl border-2 border-line bg-panel p-5 lg:max-h-[60%]">
+    <section className="flex min-h-0 shrink-0 flex-col rounded-3xl border-2 border-line bg-panel p-5 lg:max-h-1/2">
       <h2 className="mb-3 font-display text-sm tracking-widest text-muted">Joueurs</h2>
       <ol ref={listRef} className="-mx-2 flex min-h-0 flex-col gap-1 overflow-y-auto">
         {game.players.map((player) => {
@@ -321,36 +321,34 @@ function feedText(item) {
   return item.text;
 }
 
+// The last moves, newest first: the "Coups" tab of RoomChat.
 function Feed({ feed, memberOf }) {
+  if (feed.length === 0) return <p className="px-1 text-sm text-muted">Rien pour l'instant.</p>;
   return (
-    <section className="flex min-h-0 flex-1 flex-col rounded-3xl border-2 border-line bg-panel p-5">
-      <h2 className="mb-4 font-display text-sm tracking-widest text-muted">Derniers coups</h2>
-      {feed.length === 0 ? (
-        <p className="text-sm text-muted">Rien pour l'instant.</p>
-      ) : (
-        <ul className="-mr-2 flex max-h-72 min-h-0 flex-col gap-2.5 overflow-y-auto pr-2 text-sm lg:max-h-none">
-          {feed.map((item) => (
-            <li key={item.key} className="flex items-baseline gap-2">
-              <span className="shrink-0 font-medium">{memberOf(item.player).display_name}</span>
-              <span className={`truncate ${FEED_STYLE[item.kind]}`}>
-                {item.kind === "accepted" ? (
-                  <SyllableMatch text={item.text} syllable={item.syllable} className="bg-success/20" />
-                ) : (
-                  feedText(item)
-                )}
-              </span>
-              {item.kind === "rejected" && (
-                <span className="shrink-0 text-xs text-muted">{REJECT_REASON[item.reason]}</span>
-              )}
-              {item.kind === "accepted" && item.ms !== null && (
-                <span className="ml-auto shrink-0 text-xs text-muted tabular-nums" title="Temps de réponse">
-                  {formatSeconds(item.ms)}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <ul
+      aria-label="Derniers coups"
+      className="flex max-h-72 min-h-0 flex-col gap-2.5 overflow-y-auto px-1 text-sm lg:max-h-none lg:flex-1"
+    >
+      {feed.map((item) => (
+        <li key={item.key} className="flex items-baseline gap-2">
+          <span className="shrink-0 font-medium">{memberOf(item.player).display_name}</span>
+          <span className={`truncate ${FEED_STYLE[item.kind]}`}>
+            {item.kind === "accepted" ? (
+              <SyllableMatch text={item.text} syllable={item.syllable} className="bg-success/20" />
+            ) : (
+              feedText(item)
+            )}
+          </span>
+          {item.kind === "rejected" && (
+            <span className="shrink-0 text-xs text-muted">{REJECT_REASON[item.reason]}</span>
+          )}
+          {item.kind === "accepted" && item.ms !== null && (
+            <span className="ml-auto shrink-0 text-xs text-muted tabular-nums" title="Temps de réponse">
+              {formatSeconds(item.ms)}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

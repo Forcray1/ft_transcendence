@@ -68,7 +68,7 @@ def create_app() -> FastAPI:
     )
 
     app = FastAPI(
-        title="ft_transcendence API",
+        title="FLOCKOMB API",
         summary="Multiplayer word game: accounts, profiles, chat and games.",
         version="0.1.0",
         docs_url="/api/docs" if config.API_DOCS else None,

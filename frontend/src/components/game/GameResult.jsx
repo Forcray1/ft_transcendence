@@ -1,8 +1,6 @@
-import { formatSeconds } from "../../lib/dates";
-import { letterCount } from "../../lib/highlights";
 import Avatar from "../Avatar";
-import { BoltIcon, BombIcon, CrownIcon, FlameIcon, Heart, RulerIcon } from "../icons";
-import SyllableMatch from "./SyllableMatch";
+import { CrownIcon, Heart } from "../icons";
+import Highlights from "./Highlights";
 
 const plural = (count, word) => `${count} ${word}${count > 1 ? "s" : ""}`;
 
@@ -116,63 +114,5 @@ function PlayerNumbers({ stats }) {
       )}
       <span className="text-lilac">{plural(stats?.words ?? 0, "mot")}</span>
     </span>
-  );
-}
-
-// What was remarkable in the game (lib/highlights.js). Nothing when the game
-// ended without a word.
-function Highlights({ highlights: { longest, fastest, streak, fatal }, sawAll, memberOf, meId }) {
-  const nameOf = (id) => (id === meId ? "Toi" : memberOf(id).display_name);
-  const cards = [
-    longest && {
-      icon: <RulerIcon size={18} />,
-      label: "Mot le plus long",
-      value: <SyllableMatch text={longest.word} syllable={longest.syllable} className="bg-fuse/25" />,
-      detail: `${nameOf(longest.player)} · ${letterCount(longest.word)} lettres`,
-    },
-    fastest && {
-      icon: <BoltIcon size={18} />,
-      label: "Réponse la plus rapide",
-      value: formatSeconds(fastest.ms),
-      detail: `${nameOf(fastest.player)} · ${fastest.word}`,
-    },
-    streak && {
-      icon: <FlameIcon size={18} />,
-      label: "Meilleure série",
-      value: plural(streak.count, "mot"),
-      detail: `${nameOf(streak.player)} · sans exploser`,
-    },
-    fatal && {
-      icon: <BombIcon size={18} />,
-      label: "Syllabe fatale",
-      value: fatal.syllable,
-      detail: `${nameOf(fatal.player)} · dernière explosion`,
-    },
-  ].filter(Boolean);
-  if (!longest) return null;
-
-  return (
-    <div className="flex flex-col gap-3">
-      <h3 className="text-sm font-medium text-muted">
-        Faits marquants{!sawAll && <span className="font-normal"> (depuis ton arrivée)</span>}
-      </h3>
-      <ul className="grid grid-cols-2 gap-2 sm:gap-3">
-        {cards.map(({ icon, label, value, detail }, index) => (
-          <li
-            key={label}
-            className="flex min-w-0 animate-rise flex-col gap-1 rounded-xl border-2 border-line bg-panel p-3 motion-reduce:animate-none"
-            style={{ animationDelay: `${900 + index * 90}ms` }}
-          >
-            <span className="flex items-center gap-1.5 text-xs text-muted">
-              <span className="text-fuse">{icon}</span>
-              {label}
-            </span>
-            {/* Long words wrap instead of being cut: they are the point */}
-            <span className="font-display text-base break-all uppercase sm:text-lg">{value}</span>
-            <span className="truncate text-xs text-muted">{detail}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

@@ -50,7 +50,8 @@ function dayLabel(text) {
 //   partnerId    for a private conversation: the other user's id (to mark it as read)
 //   onActivity   called when the unread counts may have changed
 //   heightClass  height of the message list (Tailwind classes)
-// The room page uses it as it is: <ChatPanel channel={`room:${code}`} title="..." />
+//   compact      for a narrow column, inside a card that has its own frame and
+//                heading: one line per message, smaller send box (game/RoomChat)
 export default function ChatPanel({
   channel,
   title,
@@ -58,6 +59,7 @@ export default function ChatPanel({
   partnerId,
   onActivity,
   heightClass = "h-[50vh] min-h-72",
+  compact = false,
   disabledReason = null, // when set, it replaces the send box (for example a blocked user)
 }) {
   const { user } = useAuth();
@@ -172,8 +174,20 @@ export default function ChatPanel({
     if (list && stickToBottom.current) list.scrollTop = list.scrollHeight;
   }, [messages]);
 
+  // Same when the list changes size, or is shown again after being hidden (the
+  // room's tabs): a hidden list cannot scroll.
+  useEffect(() => {
+    const list = listRef.current;
+    const observer = new ResizeObserver(() => {
+      if (stickToBottom.current) list.scrollTop = list.scrollHeight;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
+
   function onScroll() {
     const list = listRef.current;
+    if (list.clientHeight === 0) return; // hidden: the user did not scroll
     stickToBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   }
 
@@ -220,7 +234,8 @@ export default function ChatPanel({
   let previousDay = "";
   messages.forEach((message) => {
     const key = dayKey(parseServerDate(message.created_at));
-    if (key !== previousDay) {
+    // No dates in a room: its chat only lives as long as the room.
+    if (key !== previousDay && !compact) {
       messageItems.push(
         <li key={`day-${key}-${message.id}`} className="my-1 text-center">
           <span className="inline-flex rounded-full border border-line bg-panel px-3 py-1 text-xs text-muted">
@@ -231,21 +246,25 @@ export default function ChatPanel({
       previousDay = key;
     }
     messageItems.push(
-      <ChatMessage key={message.id} message={message} mine={message.sender?.id === user.id} />,
+      <ChatMessage key={message.id} message={message} mine={message.sender?.id === user.id} compact={compact} />,
     );
   });
 
   return (
-    <section className={`${ui.panel} flex flex-col gap-4 p-4! sm:p-5!`}>
-      {header ?? <h2 className={ui.h2}>{title}</h2>}
+    <section
+      className={compact ? "flex min-h-0 flex-1 flex-col gap-3" : `${ui.panel} flex flex-col gap-4 p-4! sm:p-5!`}
+    >
+      {!compact && (header ?? <h2 className={ui.h2}>{title}</h2>)}
 
-      <div className="relative">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         <ul
           ref={listRef}
           onScroll={onScroll}
           aria-live="polite"
           aria-label={`Messages : ${title}`}
-          className={`${heightClass} flex flex-col gap-3 overflow-y-auto rounded-2xl border-2 border-line bg-ink-deep p-3`}
+          className={`${heightClass} flex flex-col overflow-y-auto border-2 border-line bg-ink-deep p-3 ${
+            compact ? "gap-1.5 rounded-xl text-sm" : "gap-3 rounded-2xl"
+          }`}
         >
           {hasMore && (
             <li className="text-center">
@@ -285,7 +304,7 @@ export default function ChatPanel({
           {disabledReason}
         </p>
       ) : (
-        <form onSubmit={onSubmit} className="flex gap-3">
+        <form onSubmit={onSubmit} className={`flex ${compact ? "gap-2" : "gap-3"}`}>
           <label htmlFor={`chat-input-${channel}`} className="sr-only">
             Message
           </label>
@@ -297,17 +316,19 @@ export default function ChatPanel({
             placeholder="Écris un message"
             autoComplete="off"
             disabled={!connected}
-            className={ui.input}
+            // Never under 16 px on a phone: iOS would zoom on the page.
+            className={`${ui.input} ${compact ? "min-w-0 px-3! py-2! lg:text-sm" : ""}`}
           />
-          {/* Same height as the input, like the "Rejoindre" form of the lobby.
-              On phones, only an arrow: the word would leave no room to type. */}
+          {/* Same height as the input, like the "Rejoindre" form of the lobby. On
+              phones and in a narrow column, only an arrow: the word would leave no
+              room to type. */}
           <button
             type="submit"
             disabled={!connected || !draft.trim()}
-            className={`${ui.button} shrink-0 max-sm:px-4`}
+            className={compact ? `${ui.buttonSmallPrimary} shrink-0 px-3!` : `${ui.button} shrink-0 max-sm:px-4`}
           >
-            <span className="max-sm:sr-only">Envoyer</span>
-            <ArrowRightIcon size={20} className="sm:hidden" />
+            <span className={compact ? "sr-only" : "max-sm:sr-only"}>Envoyer</span>
+            <ArrowRightIcon size={compact ? 18 : 20} className={compact ? "" : "sm:hidden"} />
           </button>
         </form>
       )}

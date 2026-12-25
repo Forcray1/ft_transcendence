@@ -7,10 +7,35 @@ import Avatar from "./Avatar";
 
 // One message: the avatar, the author (a link to their profile) and the time.
 // `mine` puts your own messages on the right.
-export default function ChatMessage({ message, mine }) {
+// `compact`: one line, "alice bien joué", for the narrow chat next to a game.
+export default function ChatMessage({ message, mine, compact = false }) {
   const { sender } = message; // null once the sender deleted their account
   const date = parseServerDate(message.created_at);
   const time = date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+  if (compact) {
+    return (
+      <li className="[overflow-wrap:anywhere]" title={time}>
+        {sender ? (
+          <Link
+            to={profilePath(sender.display_name)}
+            className={`font-bold hover:underline ${mine ? "text-muted" : "text-lilac"}`}
+          >
+            {mine ? "Toi" : sender.display_name}
+          </Link>
+        ) : (
+          <span className="text-muted italic">Utilisateur supprimé</span>
+        )}{" "}
+        {message.kind === "game_invite" ? (
+          <Link to={roomPath(message.room_code)} className={ui.link}>
+            Rejoindre la room {message.room_code}
+          </Link>
+        ) : (
+          <span className="whitespace-pre-wrap">{message.content}</span>
+        )}
+      </li>
+    );
+  }
 
   return (
     <li className={`flex items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>

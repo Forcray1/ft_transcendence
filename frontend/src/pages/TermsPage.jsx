@@ -6,7 +6,7 @@ import * as ui from "../lib/ui";
 
 const CONTACT_EMAIL = "martinlorenzo0802@gmail.com";
 const LAST_UPDATED = "21/12/2026";
-const SITE_NAME = "ft_transcendance";
+const SITE_NAME = "FLOCKOMB";
 const SITE_DOMAIN = "transcendance.codeky.fr";
 const END_OF_SERVICE =
   "N/A";

@@ -1,12 +1,12 @@
 *This project has been created as part of the 42 curriculum by zakburak, avauclai, elsahin, mlorenzo.*
 
-# ft_transcendance
+# FLOCKOMB
 
 ## Description
 
 ### Goal
 
-A real-time multiplayer word game for the browser, in French. In turn, each player receives a syllable and must type a word that contains it, before a hidden timer makes the bomb explode. A player who fails loses a life, and the last player standing wins. Around the game, the site offers accounts, friends, chat, statistics, levels and a leaderboard, so that people have a reason to meet and come back.
+FLOCKOMB is a real-time multiplayer word game for the browser, in French. In turn, each player receives a syllable and must type a word that contains it, before a hidden timer makes the bomb explode. A player who fails loses a life, and the last player standing wins. Around the game, the site offers accounts, friends, chat, statistics, levels and a leaderboard, so that people have a reason to meet and come back.
 
 ### Overview
 
@@ -528,7 +528,7 @@ Design choices:
 | Design system | One dark "Arcade cabinet" theme for the whole interface: color, font and animation tokens in Tailwind, shared styles for buttons, inputs, cards and links, self-hosted fonts. Every existing page (login, registration, profile, edit profile, Privacy Policy) was moved to it. | elsahin |
 | Responsive layout and navigation | Navigation bar with the logo, Play and Settings links, the current user and logout; a footer stuck to the bottom; every page usable on a phone. | elsahin |
 | Lobby | Home page after login: create a room, join one with its 6-character code (checked in the browser), and the list of public rooms with their status (open, in game, full), players, host, lives, difficulty and spectators. The list updates live from the server (`lobby.subscribe`), with the number of people in public rooms; an eye button watches any room as a spectator, and a last "New room" card creates one. A short example turn plays once next to the title to show how the game works. | elsahin |
-| Game screen | Players seated around the syllable, with their lives, the current player highlighted, what they type shown live, eliminated and offline players marked; a burning fuse without countdown (the turn duration is hidden) that speeds up, turns red and shakes once the bomb can explode; a needle in the bomb that turns toward the current player; the syllable highlighted in what is typed and in the last moves (accents ignored, like the server); a refused word's reason shown under the player's seat for everyone; the word input, which flashes green or shakes red on Enter; a heart that bursts when a life is lost; the list of words already played, the players' scores, the last moves and an invite link. Before and between games: a waiting room (members, host, player or spectator, settings editable by the host, start button) and the result of the last game with its ranking. The end of a game stays on the board for a few seconds: victory card, winner highlighted, confetti, then the waiting room (skippable). Everything comes from the server's WebSocket events. | elsahin |
+| Game screen | Players seated around the syllable, with their lives, the current player highlighted, what they type shown live, eliminated and offline players marked; a burning fuse without countdown (the turn duration is hidden) that speeds up, turns red and shakes once the bomb can explode; a needle in the bomb that turns toward the current player; the syllable highlighted in what is typed and in the last moves (accents ignored, like the server); a refused word's reason shown under the player's seat for everyone; the word input, which flashes green or shakes red on Enter; a heart that bursts when a life is lost; the list of words already played, the players' scores, the last moves and an invite link. Before and between games: a waiting room (members, host, player or spectator, settings editable by the host, start button) and the result of the last game: the podium, then the highlights (the longest word spelled out in tiles, the fastest answer, the best streak and the last explosion, each with its player). The end of a game stays on the board for a few seconds: victory card, winner highlighted, confetti, then the waiting room (skippable). Everything comes from the server's WebSocket events. | elsahin |
 | Statistics and match history | Every finished game is saved. A player's profile shows their games played, wins with the win rate, words found and best game, then their last games: result, words found, when, duration, difficulty and players; each game opens on its full ranking. | elsahin |
 | Gamification | Each game gives XP (for playing, for each word, for a win, plus the achievements unlocked) and the level comes from the XP. 11 achievements, from the first game to 50 wins. At the end of a game, each player sees what they won: XP, the level bar filling up, a level up, the achievements unlocked. A profile shows the level and every achievement, unlocked or not. A leaderboard ranks the players by XP or by wins. The navigation bar shows the player's level. | elsahin |
 | Spectator mode | Watch a room from the lobby or switch to "Watch" in the waiting room. Spectators see the game live (syllable, typing, words, lives) with a "Spectator mode" badge and no word input; the room header shows who is watching. The server refuses any word they send. | elsahin |
@@ -536,7 +536,7 @@ Design choices:
 | Friends | Search players by name, send, accept, decline or cancel friend requests, remove a friend (also from their profile). Friends are listed online first, with "En ligne" or when they were last seen; their status changes live (`presence.update`). The number of requests received shows on the "Amis" link of the navigation bar, and the lobby lists the friends online. | mlorenzo (server, first version of the page), elsahin (interface) |
 | Login and register pages | On wide screens, the game's logo, tagline and example turn next to the form; on phones, only the logo above the form. | elsahin |
 | Global chat | Every logged-in user talks in one shared chat. Messages are stored, and the last 50 are loaded when arriving, with "Charger les messages plus anciens". | mlorenzo |
-| Room chat | The people of a game room (players and spectators) talk together under the board. Only members can write or read. The chat is deleted when the room closes. | mlorenzo |
+| Room chat | The people of a game room (players and spectators) talk together next to the board, in a tab beside the last moves during a game, with the number of unread messages. Only members can write or read. The chat is deleted when the room closes. | mlorenzo (chat), elsahin (its place next to the game) |
 | Private conversations | One-to-one conversations with a list of conversations, last message preview and unread counters. | mlorenzo |
 | Message storage | Messages are validated (1 to 500 characters), stored with their channel, and read back with a cursor-based pagination. | mlorenzo |
 | Chat and profiles | The name of an author links to their profile, and an "Envoyer un message" button on profiles and a "Message" button on the friends list open the conversation. | mlorenzo |
@@ -786,6 +786,8 @@ Friends: search users by display name, send, accept, decline and cancel friend r
 - Statistics and match history (#9): saving every finished game, the stats and history endpoints with their tests, and the profile page sections (stat tiles, game list with the ranking of each game).
 - Gamification (#10): XP and levels, 11 achievements and the leaderboard, computed when a game is saved, with the private `game.rewards` message and 26 tests; in the interface, the rewards at the end of a game (XP, level bar, level up, achievements), the level and achievements on the profile, the leaderboard page and the level in the navigation bar.
 - Friends interface: page restyled to the design system (`components/UserRow.jsx`), one shared state for the friends and requests (`context/FriendsContext.jsx`) kept live by `presence.update`, a badge with the requests received on the navigation bar, the friends online in the lobby, "last seen" in words.
+- End of a game: podium and highlights (`components/game/GameResult.jsx`, `components/game/Highlights.jsx`), computed in the browser from the words and explosions it saw (`lib/highlights.js`).
+- Room chat next to the game (`components/game/RoomChat.jsx`): a compact version of mlorenzo's `ChatPanel` in the side column, sharing its place with the last moves during a game, with an unread badge. It is hidden, never removed, so a message being written survives the start and the end of a game.
 - Fuller pages: an example turn that plays once on the lobby and the login pages, live player count, a "New room" card, two-column login and register pages.
 - French interface: every page translated, API error codes shown as French messages, clear message when the server cannot be reached.
 - Console cleaned: no error or warning on any page (React Router v7 flags enabled).
@@ -1052,4 +1054,14 @@ All rights reserved. The source code and associated design are the property of t
 	mlorenzo:
 		- Finished terms and privacy policy
 		- Completed the missing parts of the README
+24/12/2026:
+	elsahin:
+		- Game screen rework: the bomb is thrown from player to player and explodes, seats never overlap up to 16 players, eliminations and final duel announced
+		- Hints while typing (syllable found, word already played), "À toi !" in the tab title, input kept above the phone's keyboard
+		- Podium, highlights and rematch button; ready-made settings, rules window, sound volume, details of each achievement
+25/12/2026:
+	elsahin:
+		- The game gets its name: FLOCKOMB (interface, browser tab, Terms of Service, API documentation, README)
+		- End of a game: highlights redesigned, the longest word in tiles, one card with a big value for each other fact
+		- Room chat moved from under the board to the side column, in a tab next to the last moves, with an unread badge
 ```
