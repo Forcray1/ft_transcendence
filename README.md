@@ -591,8 +591,6 @@ Design choices:
 - `system.ping` answers `system.pong`, to check a connection end to end.
 - 29 automated tests, plus an end-to-end check through nginx over `wss://`.
 
-**Still to do for this module:** the features plug into it: rooms and game (avauclai, done), chat (mlorenzo), presence for the friends list (#11). Then the demo of the subject: several browsers receiving live updates, and a killed connection handled gracefully.
-
 **Member:** zakburak
 
 #### 2. Framework front + back
@@ -608,15 +606,11 @@ Design choices:
 - The interactive documentation is served under `/api/docs`, also behind nginx.
 - 12 automated tests for the health check, the error format and the configuration checks.
 
-**Still to do for this module (backend):** the WebSocket entry point (`/ws`), with module #1.
-
 **Implemented so far (frontend):**
 - React 18 with React Router: public pages (login, registration, Privacy Policy) and pages protected by `ProtectedRoute` (lobby, room, profile, settings), declared in `src/App.jsx`.
 - `src/pages/` for the pages, `src/components/` for reusable parts (`game/` for the game screen), `src/api/` for the calls to the backend, `src/context/` for the logged-in user, `src/lib/` for shared helpers.
 - Tailwind CSS 4 through its Vite plugin. The design system lives in `src/styles.css` (`@theme`: colors, fonts, animations) and `src/lib/ui.js` (shared class lists). Default Tailwind colors are not used, so every page follows the theme.
 - Fonts bundled with the app (`@fontsource`), Latin subset only, which covers French accents.
-
-**Still to do for this module (frontend):** a WebSocket client shared by the pages (connection, reconnection, sending and receiving `{type, payload, id}` messages).
 
 **Members:** zakburak (backend), elsahin (frontend)
 
@@ -648,8 +642,6 @@ Concurrency: the server runs a single asyncio event loop, and every method that 
 
 The interface (lobby, waiting room, game, game over) is connected to it (elsahin). Complete games were played locally with 2 and 3 players. The room layer is covered by 20 automated tests (creating and joining a room, full room, host change, a full turn, an explosion through to the end of the game, leaving during a game).
 
-**Still to do for this module:** the demo of the subject: a game with 3 or 4 players on different browsers and machines.
-
 **Member:** avauclai
 
 #### 6. Remote players + reconnection
@@ -657,8 +649,6 @@ The interface (lobby, waiting room, game, game over) is connected to it (elsahin
 **Why:** friends rarely sit at the same computer, so the game must work between distant machines. Over a real network, a refresh or a short connection loss is common, and it should not cost a player the game.
 
 **Implemented so far:** players are on different machines and play over `wss://`; the site is online at https://transcendance.codeky.fr. When a member's socket closes (refresh, closed tab, lost network), they keep their place in the room for 30 seconds and are shown as offline to the others. The game goes on in the meantime, so their bomb can still explode. If they come back within 30 seconds, the room's full state (`room.state`, with the game `snapshot`) is sent to them, the others see them online again, and they keep playing. After 30 seconds they are removed from the room, and in a running game they are eliminated (`remove_player`). A second tab replaces the first one (close code 4409), so a player never controls the same seat twice. In the browser, the WebSocket client reconnects on its own and shows a banner while the connection is lost (elsahin). Both cases, coming back in time and being removed, are covered by automated tests.
-
-**Still to do for this module:** the demo of the subject on two machines: refresh or kill a tab during a game and rejoin the same game.
 
 **Member:** avauclai
 
@@ -675,8 +665,6 @@ The interface (lobby, waiting room, game, game over) is connected to it (elsahin
 **Why:** watching a game is how a new player learns it, and how friends follow a game they cannot join (it is running or full).
 
 **Implemented:** on the server (avauclai's room layer), a member joins a room as a player or a spectator (`room.join` with `as`), and anyone who joins during a game becomes a spectator. A spectator can never be the current player, so any word they send is refused (`not_your_turn`, sent to them only) and what they type is never relayed. In the interface (elsahin): an eye button in the lobby watches any public room, "Watch" is the only choice for a running or full room, and the waiting room has a Play / Watch switch. During the game, spectators get the same live board with a "Spectator mode" badge instead of the word input, and the room header shows the spectators' avatars and count. Tested with three accounts: two players and one spectator, who saw the game live; a word forced through the spectator's own socket was refused by the server and never reached the players.
-
-**Still to do for this module:** the demo of the subject with three users on different browsers.
 
 **Member:** elsahin (server side: avauclai)
 
