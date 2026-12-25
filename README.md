@@ -716,11 +716,11 @@ Friends: search users by display name, send, accept, decline and cancel friend r
 **Implemented:**
 - **Block users:** `blocks` table (one row per blocker and blocked), `services/blocks.py` and `GET|PUT|DELETE /api/blocks`. The rules live in the service layer: a private message or an invitation is refused when either user blocked the other (`blocked_by_user`, `user_blocked`); the global and room chats do not deliver the messages of a blocked user to the blocker and hide them in the history.
 - **Typing indicator:** `chat.typing`, relayed to the other person of a private conversation or to the members of a room, throttled to one signal per second by the server (and one per two seconds by the client), never stored, dropped silently when it makes no sense.
-- **Game invitations:** `chat.invite` stores a `game_invite` message carrying a room code. It uses the sender's room, or creates a private one, and the block is checked before the room exists.
-- **Access to profiles:** a conversation header, and links on avatars and names.
-- **History persistence:** already provided by module #12 (stored messages, cursor pagination).
-
-**Not implemented:** read receipts, and game or tournament notifications in the chat.
+- **Game invitations from chat:** `chat.invite` stores a `game_invite` message carrying a room code. It uses the sender's room, or creates a private one, and the block is checked before the room exists. The recipient gets a "Rejoindre" button directly in the conversation.
+- **Access to profiles from chat:** a header in each private conversation, and the avatar and name of every author, lead directly to the profile.
+- **Chat history persistence:** already provided by module #12 (stored messages, cursor-based pagination). The entire history of a DM or room channel is replayed on each visit.
+- **Read receipts:** when a user opens or receives a message in a private conversation, `POST /api/chat/dm/{id}/read` updates `last_read_at` in the database and immediately pushes a `chat.read` WebSocket message to the other person. Their chat panel listens for it and shows a "Lu ✓" indicator below the message list in real time.
+- **Game notifications in chat:** when a game starts, the room's chat receives a system message "🎮 La partie commence !" and when it ends it receives "🏆 {winner} remporte la partie !" (or "💥 Tout le monde a perdu !"). These are `kind: "system"` messages stored in the database (migration `0004`) and broadcast live as `chat.message`. They appear as a centered italic line in the chat, without an avatar or author name.
 
 **Member:** mlorenzo. Covered by 21 automated tests (rules, REST, delivery, throttling, invitations).
 
@@ -908,7 +908,7 @@ Real-time messages (rooms, games, friend notifications and chat) go through a We
 - The history of the global chat and of private conversations is never deleted automatically.
 - Blocking does not end a friendship and does not hide the blocker's online status from a friend.
 - A game invitation never expires: when its room is closed, its button leads to "room not found".
-- Read receipts and game or tournament notifications in the chat are not implemented.
+- The "Lu ✓" read receipt resets to hidden when you switch conversations; it does not show the exact time the message was read.
 
 ### Privacy Policy and Terms of Service
 
@@ -1055,4 +1055,7 @@ All rights reserved. The source code and associated design are the property of t
 	mlorenzo:
 		- Readme update
 		- Debugg check and full check for mandatories
+		- Added read receipt and boradcast for games and tournaments
 ```
+
+## need to add to the WS the MaJ of the read message, has if there's no interaction, the 'lu' isn't shown has the flag isn't refreshed

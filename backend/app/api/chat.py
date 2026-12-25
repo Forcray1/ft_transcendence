@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -44,12 +45,17 @@ def read_messages(
 
     senders = chat_service.users_by_id(db, {m.sender_id for m in rows if m.sender_id})
     label = ref.label()
+    
+    # For DMs: check if messages were read by the other person (module #13)
+    other_id = ref.other_id if ref.kind == ChannelKind.DM else None
+    
     return MessagesOut(
         messages=[
             MessageOut.build(
                 row,
                 label,
                 ChatUser.from_user(senders[row.sender_id]) if row.sender_id in senders else None,
+                read_by_other=chat_service.was_read_by(db, row, other_id, user.id) if other_id and row.sender_id == user.id else False,
             )
             for row in rows
         ],
@@ -67,6 +73,8 @@ def read_conversations(user: User = Depends(get_current_user), db: Session = Dep
         # The last message was written by me or by the other person: both are known.
         authors = {user.id: user, partner.id: partner}
         author = authors.get(last.sender_id)
+        # Check if this message was read by the partner (module #13)
+        read_by_partner = chat_service.was_read_by(db, last, partner.id, user.id) if last.sender_id == user.id else False
         result.append(
             ConversationOut(
                 user=ChatUser.from_user(partner),
@@ -74,6 +82,7 @@ def read_conversations(user: User = Depends(get_current_user), db: Session = Dep
                     last,
                     f"dm:{partner.id}",
                     ChatUser.from_user(author) if author else None,
+                    read_by_other=read_by_partner,
                 ),
                 unread=unread,
             )
@@ -82,9 +91,28 @@ def read_conversations(user: User = Depends(get_current_user), db: Session = Dep
 
 
 @router.post("/dm/{other_id}/read", status_code=204)
-def mark_conversation_read(
+async def mark_conversation_read(
     other_id: uuid.UUID,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    chat_service.mark_read(db, user, other_id)
+    """
+    Mark a private conversation as read and push a read receipt to the other
+    person (module #13: read receipts). The push is a `chat.read` WebSocket
+    message so their chat panel can show "Lu ✓" in real time.
+    """
+    await run_in_threadpool(chat_service.mark_read, db, user, other_id)
+    # Push the read receipt to the other person if they are connected.
+    sent = manager.send(
+        other_id,
+        "chat.read",
+        {
+            "channel": f"dm:{user.id}",
+            "reader": ChatUser.from_user(user).model_dump(mode="json"),
+        },
+    )
+    import logging as _log
+    _log.getLogger("app").info(
+        "chat.read: %s read dm with %s → pushed to %s (online=%s)",
+        user.display_name, other_id, other_id, sent,
+    )

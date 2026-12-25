@@ -78,7 +78,25 @@ export default function ChatPanel({
   // 4 s after their last signal.
   const [typing, setTyping] = useState({});
   const typingTimers = useRef(new Map());
+
+  // Read receipt flag: True when partner has read the last message (we sent it).
+  // This is set by the WebSocket "chat.read" event but also checked on page load
+  // by examining the message.read_by_other flag from the server.
+  const lastReadFlag = useRef(false);
   const lastTypingSent = useRef(0);
+
+  // Compute whether "Lu ✓" should be shown:
+  // 1. We must have received a "chat.read" event (lastReadFlag = true) OR
+  //    the last message has read_by_other=true from the server
+  // 2. The last message in the conversation must be from us
+  // 3. NOT in compact mode
+  const shouldShowReadReceipt = () => {
+    if (compact || !partnerId || messages.length === 0) return false;
+    const lastMessage = messages[messages.length - 1];
+    // Check both: WebSocket flag OR server-persisted flag
+    const isRead = lastReadFlag.current || lastMessage.read_by_other;
+    return isRead && lastMessage.sender?.id === user.id;
+  };
 
   function stopTyping(userId) {
     clearTimeout(typingTimers.current.get(userId));
@@ -127,6 +145,8 @@ export default function ChatPanel({
     setLoading(true);
     setError(null);
     setDraft("");
+    // Reset the read flag when switching channels (new conversation)
+    lastReadFlag.current = false;
     clearTypingTimers();
     stickToBottom.current = true;
 
@@ -156,8 +176,22 @@ export default function ChatPanel({
   useSocketEvent("chat.message", (message) => {
     if (message.channel !== channel) return;
     setMessages((current) => mergeMessages(current, [message]));
-    if (partnerId && message.sender?.id === partnerId) markRead();
+    // If partner sends a message, reset the read flag (new message is unread)
+    if (partnerId && message.sender?.id === partnerId) {
+      lastReadFlag.current = false;
+      markRead();
+    }
     if (message.sender) stopTyping(message.sender.id); // they sent it: they stopped typing
+  });
+
+  // Read receipt (module #13): the other person has read our messages.
+  // Set the flag so "Lu ✓" can be shown based on the last message being ours.
+  useSocketEvent("chat.read", ({ channel: readChannel }) => {
+    console.log("[chat.read] received", { readChannel, myChannel: channel, match: readChannel === channel });
+    if (readChannel !== channel) return;
+    lastReadFlag.current = true;
+    // Force a re-render to show "Lu ✓" (empty state update)
+    setMessages((current) => current);
   });
 
   // Somebody is typing here (private conversation or room).
@@ -291,6 +325,11 @@ export default function ChatPanel({
           )}
         </p>
       </div>
+
+      {/* Read receipt: shown below the message list when the partner has read the last message (which is ours). */}
+      {shouldShowReadReceipt() && (
+        <p className="text-right text-xs text-muted pr-1 -mt-2">Lu ✓</p>
+      )}
 
       {error && (
         <p role="alert" className={ui.errorText}>

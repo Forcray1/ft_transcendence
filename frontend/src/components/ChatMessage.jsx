@@ -9,6 +9,15 @@ import Avatar from "./Avatar";
 // `mine` puts your own messages on the right.
 // `compact`: one line, "alice bien joué", for the narrow chat next to a game.
 export default function ChatMessage({ message, mine, compact = false }) {
+  // System notifications (game start, game over) are centered and have no sender.
+  if (message.kind === "system") {
+    return (
+      <li className="my-0.5 text-center text-xs text-muted italic">
+        {message.content}
+      </li>
+    );
+  }
+
   const { sender } = message; // null once the sender deleted their account
   const date = parseServerDate(message.created_at);
   const time = date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });

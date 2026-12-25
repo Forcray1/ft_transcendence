@@ -72,6 +72,7 @@ class ChannelMember(Base):
 class MessageKind(StrEnum):
     TEXT = "text"
     GAME_INVITE = "game_invite"
+    SYSTEM = "system"  # server-generated room notifications (game start, game over)
 
 
 class Message(Base):

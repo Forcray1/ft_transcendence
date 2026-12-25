@@ -302,6 +302,7 @@ class RoomRegistry:
         logger.info("room %s: game started with %d players", room.id, len(players))
         self._play(room, game.start(clock()))
         self._spawn(self._tick_loop(room, game), f"room-tick-{room.id}")
+        self._post_game_notification(room, "La partie commence !")
         self._lobby_changed()
 
     def submit_word(self, user_id: uuid.UUID, word: str, request_id: str | None) -> None:
@@ -337,9 +338,16 @@ class RoomRegistry:
             if event.type == "game.over":
                 result = event.payload
         if result is not None:
+            winner_id = result.get("winner")
+            if winner_id is not None and winner_id in room.members:
+                winner_name = room.members[winner_id].user.display_name
+                notif = f"{winner_name} remporte la partie !"
+            else:
+                notif = "Tout le monde a perdu !"
             self._save_match(room, result)
             room.game = None
             logger.info("room %s: game over", room.id)
+            self._post_game_notification(room, notif)
             if room.members:
                 self._broadcast_state(room)  # back to the lobby state, game: null
             self._lobby_changed()
@@ -355,6 +363,31 @@ class RoomRegistry:
                 chat_service.delete_room_history(db, room_code)
         except Exception:
             logger.exception("room %s: its chat could not be deleted", room_code)
+
+    def _post_game_notification(self, room: Room, content: str) -> None:
+        """
+        Module #13: post a system message in the room's chat and broadcast it
+        live as chat.message so every member's chat panel updates immediately.
+        A failure is logged and never breaks the room.
+        """
+        try:
+            with SessionLocal() as db:
+                message = chat_service.post_system_message(db, room.id, content)
+            manager.broadcast(
+                room.group,
+                "chat.message",
+                {
+                    "id": str(message.id),
+                    "channel": f"room:{room.id}",
+                    "sender": None,
+                    "kind": "system",
+                    "content": content,
+                    "room_code": None,
+                    "created_at": message.created_at.isoformat(),
+                },
+            )
+        except Exception:
+            logger.exception("room %s: could not post game notification", room.id)
 
     def _save_match(self, room: Room, result: dict[str, Any]) -> None:
         """

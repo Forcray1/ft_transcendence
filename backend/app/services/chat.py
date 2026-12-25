@@ -306,3 +306,48 @@ def mark_read(db: Session, me: User, other_id: uuid.UUID) -> None:
     if member is not None:
         member.last_read_at = utcnow()
         db.commit()
+
+
+
+
+def post_system_message(db: Session, room_code: str, content: str) -> Message:
+    """
+    Post a server-generated notification in a room's chat channel (module #13:
+    game notifications in chat). The message has no sender and kind='system'.
+    """
+    key = f"room:{room_code.upper()}"
+    channel = _get_or_create_channel(db, ChannelKind.ROOM, key)
+    message = Message(
+        channel_id=channel.id,
+        sender_id=None,
+        kind=MessageKind.SYSTEM,
+        content=content,
+    )
+    db.add(message)
+    db.commit()
+    db.refresh(message)
+    return message
+
+
+def was_read_by(db: Session, message: Message, by_user_id: uuid.UUID, me_id: uuid.UUID) -> bool:
+    """
+    Check if a message in a DM channel was read by another user.
+    For DMs: a message is "read" if it was created before the other user's last_read_at.
+    Module #13: used to determine if "Lu ✓" should show on page load.
+    """
+    channel = db.get(Channel, message.channel_id)
+    if channel is None or channel.kind != ChannelKind.DM:
+        return False
+    
+    # Get the other user's last_read_at timestamp for this channel
+    member = db.query(ChannelMember).filter(
+        ChannelMember.channel_id == channel.id,
+        ChannelMember.user_id == by_user_id,
+    ).first()
+    
+    if member is None or member.last_read_at is None:
+        return False
+    
+    # Message is read if it was created before the other user read the channel
+    return message.created_at <= member.last_read_at
+

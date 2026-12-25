@@ -35,9 +35,10 @@ class MessageOut(BaseModel):
     content: str
     room_code: str | None
     created_at: datetime
+    read_by_other: bool = False  # module #13: has the other person read this message?
 
     @classmethod
-    def build(cls, message: Message, channel: str, sender: ChatUser | None) -> "MessageOut":
+    def build(cls, message: Message, channel: str, sender: ChatUser | None, read_by_other: bool = False) -> "MessageOut":
         return cls(
             id=message.id,
             channel=channel,
@@ -46,6 +47,7 @@ class MessageOut(BaseModel):
             content=message.content,
             room_code=message.room_code,
             created_at=message.created_at,
+            read_by_other=read_by_other,
         )
                                 
 
