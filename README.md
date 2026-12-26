@@ -221,7 +221,7 @@ docker compose logs -f backend
 
 #### zakburak:
 
-- [TO FILL: how AI was used, for which tasks and which parts of the project]
+- AI was used as an assistant on my tasks. It helped me write code for Docker and HTTPS, the database schema and migrations, the backend foundation, the WebSocket layer and the deployment. I also used it to explain tools I didn't know (SQLAlchemy, Alembic), to look for security problems, and to help write the documentation. I chose what to build and asked for changes, for example UUIDs instead of sequential ids, profiles addressed by name, and a server account limited to this project.
 
 #### avauclai:
 
@@ -304,6 +304,9 @@ docker compose logs -f backend
 ### Justification of major technical choices
 
 - **FastAPI:** it is asynchronous, validates data automatically through type hints, and has native WebSocket support for the real-time features.
+- **PostgreSQL:** our data is relational (users, friends, matches, messages), and PostgreSQL enforces its rules with foreign keys, unique keys and `CHECK` constraints. It also handles several writes at the same time, while SQLite allows only one, so SQLite is kept for local runs and tests.
+- **SQLAlchemy and Alembic:** the tables are written as Python classes, the same code runs on PostgreSQL and SQLite, and each schema change is a versioned migration.
+- **Docker Compose and nginx:** one command starts the same project on every machine. nginx is the only entry point: it handles HTTPS and serves the site, the API and the WebSocket from one address.
 - **Argon2 for passwords:** it is the current first choice of OWASP for password storage, and the salt is stored inside the hash, so a single column is enough.
 - **Session in an HttpOnly cookie:** JavaScript can't read the cookie, which protects the session from script injection. The browser also sends the same cookie on the WebSocket handshake, so one mechanism can authenticate both the REST API and the real-time connection.
 - **Avatars re-encoded on the server:** an uploaded file is never trusted (name, declared type or content). It is opened with Pillow, checked, cropped to a square and saved as a new 256 × 256 PNG under a random name, so hidden data in the original file is discarded and path traversal is impossible. The database only stores the file name, and the URL is built by the backend.
