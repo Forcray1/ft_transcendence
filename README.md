@@ -1059,6 +1059,7 @@ All rights reserved. The source code and associated design are the property of t
 		- Readme update
 		- Debugg check and full check for mandatories
 		- Added read receipt and boradcast for games and tournaments
+27/12/2026:
+	mlorenzo:
+		- Cleaned the project repo for the evaluation
 ```
-
-## need to add to the WS the MaJ of the read message, has if there's no interaction, the 'lu' isn't shown has the flag isn't refreshed
